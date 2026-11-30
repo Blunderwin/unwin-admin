@@ -569,15 +569,17 @@ function seatWrite(gameId, seat, status, btn){
   }, btn);
 }
 
-// Names under a seat's box: family plus every past holder, best fuzzy
-// match first (score, as in the stock search).
+// Names under a seat's box. Empty: family only, in the seat kind's order
+// (Away uses GA's). Typing: family plus every past holder, best fuzzy
+// match first (score, as in the stock search), ties in family order.
 function showSugg(inp){
   const q = inp.value.trim(), d = state.data || {};
-  const pool = uniqNames([...(d.members || []), ...(d.holders || [])]);
+  const order = d.seat_order?.[inp.dataset.seat.startsWith("DC") ? "DC" : "GA"] || d.members || [];
+  const rank = n => { const i = order.findIndex(m => m.toLowerCase() === n.toLowerCase()); return i < 0 ? order.length : i; };
   const list = (q
-    ? pool.map(n => ({ n, s:score(q, n) })).filter(x => x.s >= 0.3 && x.n.toLowerCase() !== q.toLowerCase())
-        .sort((a,b) => b.s - a.s || a.n.localeCompare(b.n)).map(x => x.n)
-    : pool).slice(0, 8);
+    ? uniqNames([...order, ...(d.holders || [])]).map(n => ({ n, s:score(q, n) })).filter(x => x.s >= 0.3 && x.n.toLowerCase() !== q.toLowerCase())
+        .sort((a,b) => b.s - a.s || rank(a.n) - rank(b.n) || a.n.localeCompare(b.n)).map(x => x.n)
+    : order).slice(0, 8);
   let box = inp.parentElement.querySelector(".sugg");
   if(!list.length){ box?.remove(); return; }
   if(!box){ box = document.createElement("div"); box.className = "sugg"; inp.after(box); }
