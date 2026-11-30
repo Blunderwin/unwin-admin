@@ -34,8 +34,9 @@ KEYWORDS: rules, invariants, public repo, service key, ua_ prefix, secrets
   are used only by the GitHub Action (§5).
 - Writes never fail silently: the app shows the error and reloads.
 - Two deliberate exceptions, both for the diary's calendar links (§11
-  (Family Diary)): the domain "text/calendar" has no ua_ prefix because
-  PostgREST takes the media type from its name, and ua_diary_ics and
+  (Family Diary)): the domain "*/*" has no ua_ prefix because PostgREST
+  takes the media type from its name (it may be shared with the other
+  apps in the project; never drop it), and ua_diary_ics and
   ua_diary_feed are the only functions anon can call without a code;
   each needs a secret token instead.
 
@@ -56,7 +57,7 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 §2  DATA MODEL
 KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, schema.sql
 ════════════════════════════════════════════════════════════
-- ua_members: id, name (unique, any case), pin, is_admin, feed_token
+- ua_members: id, name (unique, any case), pin (unique), is_admin, feed_token
   (their calendar subscription's secret, §11 (Family Diary)).
 - ua_games: id (the calendar event's UID, or "manual-<uuid>"), source
   (ics | manual), kickoff (UTC), opponent, venue (H | A from the feed),
@@ -68,8 +69,7 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
   Deleting a game deletes its seats.
 - ua_extras: one row per batch of extra seats added to a game: game_id,
   kind DC | GA | AW, n, from_name (who gave them; null = bought),
-  added_by, added_at. ua_tickets.extra points at it.§10  Open Items
-KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
+  added_by, added_at. ua_tickets.extra points at it.
 - ua_stock: id, name (unique, any case), category, status
   have | low | out, retired (removed but remembered), updated_by,
   updated_at.
@@ -81,19 +81,24 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 
 ════════════════════════════════════════════════════════════
 §3  ACCESS: CODES, MEMBERS & ADMIN
-KEYWORDS: pin, four-digit code, ua_pin_ok, ua_login, ua_first_admin, ua_create_member, ua_roster, admin, brute force
+KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_login, ua_first_admin, ua_create_member, ua_roster, admin, brute force
 ════════════════════════════════════════════════════════════
-- One four-digit code per family member, checked only in the database.
-  Every RPC takes p_member + p_pin and calls ua_pin_ok first.
-- ua_pin_ok takes an advisory lock per member and sleeps 1s on a miss,
-  so guesses queue and all 10,000 codes take hours. Not real auth; real
-  security would be Supabase Auth.
+- One four-digit code per family member, unique (ua_members_pin),
+  checked only in the database.
+- Sign-in is the code alone: ua_login(p_pin) returns whose code it is.
+  Every other RPC takes p_member + p_pin and calls ua_pin_ok first.
+- ua_pin_ok takes an advisory lock per member and ua_login one lock for
+  all sign-ins; both sleep 1s on a miss, so guesses queue. Because any
+  code fits some member, a guesser gets in about N times sooner with N
+  members (six: roughly 25 minutes on average). Longer codes would be
+  the fix. Not real auth; real security would be Supabase Auth.
+- History: sign-in took name + code until 30 Nov 2026.
 - Wrong code → errcode P0003; the app signs out. Readable refusals →
   P0004; the app shows the message as-is.
 - ua_first_admin(name) is SQL-editor only, works once while there are no
   members, and generates the code, so no code is ever in a file.
 - Admin only (from the name button in the app): ua_create_member makes a
-  code and shows it once; ua_roster lists everyone's codes and
+  code no one else has and shows it once; ua_roster lists everyone's codes and
   calendar links.
 - Who did what: every ticket and stock write records updated_by, shown
   in the app as "by <name>, <date>".
@@ -244,7 +249,13 @@ says what each snippet changed, not the SQL itself, so a fresh build
 from the repo stops at the baseline; export the live database (Supabase
 backups or pg_dump) if a rebuild is ever needed.
 SQL change log (oldest first: date, label, objects):
-- None yet.
+- 30 Nov 2026, calendar links: always serve as text/calendar. Created
+  domain "*/*" (if missing); dropped and recreated ua_diary_ics and
+  ua_diary_feed returning "*/*" with their grants. Domain
+  "text/calendar" is left in place, unused.
+- 30 Nov 2026, code-only sign-in: created unique index ua_members_pin
+  and ua_login(text); replaced ua_create_member (picks an unused code);
+  then dropped ua_login(text, text).
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -264,7 +275,7 @@ KEYWORDS: bolitho, projects.lua, prefix, unwin-admin, github-personal, ssh, incl
 
 ════════════════════════════════════════════════════════════
 §10  OPEN ITEMS
-KEYWORDS: todo, PWA, icons, remove member, history
+KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 ════════════════════════════════════════════════════════════
 - Home-screen install: apple-touch-icon.png (180×180, from a photo) sits at
   the repo root and is linked in the head as both apple-touch-icon and
@@ -305,9 +316,13 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
   twice. Share link sends it on; anyone holding an event link can read
   that one event.
 - Both links are /rest/v1/rpc/<function>?p_token=…&apikey=<anon key>.
-  PostgREST serves them as text/calendar (the return domain); both take
-  an ignored apikey argument so the call matches whether or not the
-  gateway strips it.
+  Both return the "*/*" domain and set Content-Type text/calendar
+  themselves through response.headers, so any Accept header gets a
+  calendar file. Both take an ignored apikey argument so the call
+  matches whether or not the gateway strips it.
+- History: they first returned a "text/calendar" domain, but Safari
+  opening the link (Accept text/html first) got the file back as a JSON
+  string, shown as text instead of the Add to Calendar sheet.
 - Reset a leaked calendar link in the SQL editor by setting that
   member's feed_token to gen_random_uuid(); they then need the new link.
 - Conflicts: saving an edit sends the updated_at the form opened with.

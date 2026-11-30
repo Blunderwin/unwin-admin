@@ -393,12 +393,12 @@ function signOut(msg){
   if(msg) toast(msg);
 }
 
-async function login(name, pin, btn){
+async function login(pin, btn){
   if(btn.disabled) return;
   btn.disabled = true;
   try{
-    const rows = await SB.rpc("ua_login", { p_name:String(name).trim(), p_pin:String(pin).trim() });
-    if(!rows || !rows.length){ toast("Name or code not recognised."); return; }
+    const rows = await SB.rpc("ua_login", { p_pin:String(pin).trim() });
+    if(!rows || !rows.length){ toast("Code not recognised."); return; }
     state.me = rows[0]; state.pin = String(pin).trim();
     LS.set(K.me, JSON.stringify(state.me)); LS.set(K.pin, state.pin);
     state.data = null; render();
@@ -430,9 +430,8 @@ function bannerHtml(){
 
 function loginHtml(){
   return `<form class="card form login" data-form="login">
-    <h2>Sign in</h2>
-    <label>Name <input name="name" autocomplete="off" autocapitalize="words" required></label>
-    <label>Code <input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+  <h2>Sign in</h2>
+  <label>Code <input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
     <button class="btn primary">Sign in</button>
     <p class="mute small">Your four-digit code comes from the family admin.</p>
   </form>`;
@@ -938,7 +937,7 @@ document.addEventListener("submit", e => {
   const fd = new FormData(f), btn = f.querySelector("button:not([type=button])");
   const val = k => String(fd.get(k) || "").trim();
   switch(f.dataset.form){
-    case "login": login(val("name"), val("pin"), btn); break;
+    case "login": login(val("pin"), btn); break;
     case "game": {
       const ko = new Date(val("ko"));
       if(isNaN(ko)){ toast("Pick a kick-off date and time."); break; }
