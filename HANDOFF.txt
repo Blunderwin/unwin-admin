@@ -58,7 +58,8 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, schema.sql
 ════════════════════════════════════════════════════════════
 - ua_members: id, name (unique, any case), pin (unique), is_admin, feed_token
-  (their calendar subscription's secret, §11 (Family Diary)).
+  (their calendar subscription's secret, §11 (Family Diary)), rank_dc and
+  rank_ga (their place in the seat name list, §4 (Arsenal Tickets)).
 - ua_games: id (the calendar event's UID, or "manual-<uuid>"), source
   (ics | manual), kickoff (UTC), opponent, venue (H | A from the feed),
   venue_override (H | A, set by hand), competition, title, location,
@@ -105,7 +106,7 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -135,11 +136,17 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, voi
   lacks. ua_delete_game deletes only manual games or ones marked gone.
 - The list shows games from 45 days back; games more than 3 hours past
   kick-off move under "recent games".
-- Name suggestions: tapping or typing in a seat's name box lists up to
-  eight names (family members plus every past holder), best fuzzy match
-  first via score, the same trigram matching as the stock search.
-  Tapping one assigns the seat at once. The same name may hold more
-  than one seat in a game.
+- Name suggestions: tapping an empty seat's name box lists family
+  members only, in that seat kind's order: seat_order from ua_load,
+  built from rank_dc for DC seats and rank_ga for GA and Away seats.
+  Members without a rank follow alphabetically, so someone new still
+  shows. Ranks are set in the SQL editor, never in a file (§0 (Global
+  Invariants)). Typing lists up to eight from family plus every past
+  holder, best fuzzy match first via score (the same trigram matching
+  as the stock search), ties in family order. Tapping one assigns the
+  seat at once. The same name may hold more than one seat in a game.
+  Before ua_load sends seat_order (old cache), the family shows
+  alphabetically.
 - The collapsed game card shows the opponent's crest with an H/A badge,
   the opponent, kick-off and competition on their own lines, then who's
   going, one line per seat kind (DC, GA, or Away from SEAT_KIND). Void
@@ -256,6 +263,8 @@ SQL change log (oldest first: date, label, objects):
 - 30 Nov 2026, code-only sign-in: created unique index ua_members_pin
   and ua_login(text); replaced ua_create_member (picks an unused code);
   then dropped ua_login(text, text).
+- 30 Nov 2026, seat name order: added ua_members.rank_dc and rank_ga;
+  replaced ua_load (adds seat_order); set the six members' ranks.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -285,6 +294,8 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 - Diary: no button to reset someone's calendar link if it leaks; use
   the SQL editor for now (§11 (Family Diary)). No member rename either;
   if one is added it must also rename them inside ua_diary.people.
+- Seat name order (rank_dc, rank_ga) can only be changed in the SQL
+  editor; a new member needs ranks set there to move up the list.
 
 ════════════════════════════════════════════════════════════
 §11  FAMILY DIARY
