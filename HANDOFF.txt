@@ -44,7 +44,9 @@ KEYWORDS: rules, invariants, public repo, service key, ua_ prefix, secrets
 KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 ════════════════════════════════════════════════════════════
 - index.html is the whole app: no framework, no build, no dependencies.
-  GitHub Pages serves main as-is; deploy = push to main.
+  GitHub Pages serves main as-is; deploy = push to main. The one outside
+  request besides Supabase is opponent crest images from ESPN's logo
+  CDN (§4 (Arsenal Tickets)); if it's down, initials show instead.
 - Supabase project iyojwrkfqcxpwdoigmuz (shared, see §0). The page talks
   to PostgREST RPCs directly through SB.rpc.
 - One GitHub Action, sync-arsenal.yml, runs scripts/sync-arsenal.mjs
@@ -98,7 +100,7 @@ KEYWORDS: pin, four-digit code, ua_pin_ok, ua_login, ua_first_admin, ua_create_m
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -133,8 +135,16 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, voi
   first via score, the same trigram matching as the stock search.
   Tapping one assigns the seat at once. The same name may hold more
   than one seat in a game.
-- The collapsed game card shows who's going, one line per seat kind
-  (DC, GA, or Away from SEAT_KIND). Void seats are left out.
+- The collapsed game card shows the opponent's crest with an H/A badge,
+  the opponent, kick-off and competition on their own lines, then who's
+  going, one line per seat kind (DC, GA, or Away from SEAT_KIND). Void
+  seats are left out.
+- Crests: CRESTS in index.html maps an ESPN team id to the names that
+  team goes by, squashed by crestKey (accents, FC/AFC and punctuation
+  dropped), so feed names and hand-typed ones ("Spurs", "Man Utd") both
+  match. The image is hotlinked from ESPN's logo CDN with no referrer.
+  An unlisted team, or an image that fails (offline included), shows its
+  initials. A new opponent showing initials needs one entry in CRESTS.
 
 ════════════════════════════════════════════════════════════
 §5  FIXTURE FEED (ECAL CALENDAR SYNC)

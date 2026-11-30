@@ -17,14 +17,14 @@
     --bg:#f6f5f2; --card:#ffffff; --ink:#1c1d1f; --mute:#6b6f76; --rule:#e4e2dd;
     --red:#c8102e; --sea:#1f6f8b; --acc:var(--red);
     --ok:#2f7d4f; --warn:#b7791f; --bad:#b3261e; --void:#8a8f98;
-    --plum:#6a4c93;
+    --plum:#6a4c93; --tile:#f1efea;
     --r:10px; --tap:44px;
   }
   @media (prefers-color-scheme: dark){
     :root{
       --bg:#111214; --card:#1a1b1e; --ink:#ececec; --mute:#9aa0a8; --rule:#2c2e33;
       --red:#e0485c; --sea:#4fa3c0; --ok:#5fb27f; --warn:#d9a13a; --bad:#e0645a; --void:#7d828a;
-      --plum:#b39ddb;
+      --plum:#b39ddb; --tile:#e8e8ea;
     }
   }
   body.t-oxwich{ --acc:var(--sea); }
@@ -79,14 +79,20 @@
   input::-webkit-date-and-time-value{text-align:left}
 
   /* Tickets */
-  .game{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);margin:8px 0;overflow:hidden}
+  .game{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);margin:10px 0;overflow:hidden}
   .game.past{opacity:.78}
-  .ghead{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:12px 14px}
-  .ha{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--red)}
-  .ha.A{background:transparent;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
-  .gmain{flex:1;min-width:0;display:grid}
-  .opp{font-weight:650}
+  .ghead{display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;border:0;background:none;padding:16px}
+  .crest{flex:none;position:relative;width:48px;height:48px}
+  .logo{width:100%;height:100%;border-radius:12px;background:var(--tile);display:grid;place-items:center;font-weight:700;font-size:13px;letter-spacing:.03em;color:#55595f}
+  .logo img{width:36px;height:36px;object-fit:contain}
+  .logo:empty::before{content:attr(data-ini)}
+  .ha{position:absolute;right:-5px;bottom:-5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:11px;color:#fff;background:var(--red);box-shadow:0 0 0 2px var(--card)}
+  .ha.A{background:var(--card);color:var(--red);box-shadow:inset 0 0 0 2px var(--red),0 0 0 2px var(--card)}
+  .gmain{flex:1;min-width:0;display:grid;gap:3px}
+  .opp{font-weight:650;font-size:17px;line-height:1.25}
+  .when{font-size:14px}
   .sub{font-size:13px;color:var(--mute)}
+  .goers{display:grid;gap:3px;margin-top:6px}
   .names{display:flex;gap:8px;font-size:13px;color:var(--ink);overflow-wrap:anywhere}
   .names .kind{flex:none;min-width:3.4em;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--acc);padding-top:1px}
   .flag{font-size:12px;color:var(--mute)}
@@ -226,6 +232,32 @@ function seatKeys(g, seats){
   const keys = new Set(SEATS[g.venue] || []);
   for(const k in seats) if(seats[k].extra) keys.add(k);
   return [...keys].sort((a,b) => kindRank(a) - kindRank(b) || a.slice(2) - b.slice(2));
+}
+
+// Opponent crests from ESPN's logo CDN: team id → names, squashed by
+// crestKey. An unknown team or a failed image shows initials instead.
+const CRESTS = Object.fromEntries(Object.entries({
+  362:"astonvilla villa", 349:"bournemouth", 337:"brentford", 331:"brighton brightonhovealbion brightonandhovealbion",
+  379:"burnley", 363:"chelsea", 384:"crystalpalace palace", 368:"everton", 370:"fulham",
+  373:"ipswich ipswichtown", 357:"leeds leedsunited", 375:"leicester leicestercity", 364:"liverpool",
+  382:"manchestercity mancity", 360:"manchesterunited manunited manutd", 361:"newcastle newcastleunited",
+  381:"norwich norwichcity", 393:"nottinghamforest nottmforest forest", 398:"sheffieldunited sheffieldutd",
+  376:"southampton", 366:"sunderland", 367:"tottenham tottenhamhotspur spurs", 395:"watford",
+  371:"westham westhamunited", 380:"wolves wolverhampton wolverhamptonwanderers",
+  1068:"atleticomadrid atleticodemadrid atletico", 105:"atalanta", 83:"barcelona barca",
+  132:"bayern bayernmunich bayernmunchen", 131:"leverkusen bayerleverkusen bayer04leverkusen",
+  1929:"benfica slbenfica", 124:"dortmund borussiadortmund", 256:"celtic", 570:"clubbrugge clubbruggekv brugge",
+  110:"inter intermilan internazionale", 111:"juventus juve", 103:"milan acmilan", 174:"monaco asmonaco",
+  114:"napoli sscnapoli", 160:"psg parissaintgermain parisstgermain", 437:"porto", 148:"psv psveindhoven",
+  86:"realmadrid", 2250:"sporting sportingcp sportinglisbon", 139:"ajax"
+}).flatMap(([id, names]) => names.split(" ").map(n => [n, id])));
+const plainText = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const crestKey = s => plainText(s).toLowerCase().replace(/\b(a?fc|cf)\b/g, "").replace(/[^a-z0-9]/g, "");
+function crestHtml(team){
+  const words = plainText(team).split(/[^A-Za-z0-9]+/).filter(w => w && !/^a?fc$/i.test(w));
+  const ini = (words.length > 1 ? words.slice(0, 3).map(w => w[0]).join("") : (words[0] || "?").slice(0, 3)).toUpperCase();
+  const id = CRESTS[crestKey(team)];
+  return `<span class="logo" data-ini="${esc(ini)}">${id ? `<img src="https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
 }
 
 const CATEGORIES = ["Soft drinks","Beer & wine","Tea & coffee","Breakfast","Tins & jars","Pasta, rice & grains",
@@ -455,12 +487,13 @@ function gameHtml(g, seats, isPast){
   ].filter(Boolean).join("");
   return `<section class="game${isPast ? " past" : ""}">
     <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
-      <span class="ha ${g.venue}">${g.venue}</span>
-      <span class="gmain">
-        <span class="opp">${esc(g.opponent)}</span>
-        <span class="sub">${esc(fmtKick(g.kickoff))}${g.competition ? " · " + esc(g.competition) : ""}</span>
-        ${names}
-        ${flags}
+    <span class="crest">${crestHtml(g.opponent)}<span class="ha ${g.venue}">${g.venue}</span></span>
+    <span class="gmain">
+      <span class="opp">${esc(g.opponent)}</span>
+      <span class="when">${esc(fmtKick(g.kickoff))}</span>
+      ${g.competition ? `<span class="sub">${esc(g.competition)}</span>` : ""}
+      ${names ? `<span class="goers">${names}</span>` : ""}
+      ${flags}
       </span>
       <span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>
     </button>
