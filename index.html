@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Unwin Admin</title>
+<meta name="robots" content="noindex" />
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Unwin Admin" />
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#ffffff; --ink:#1c1d1f; --mute:#6b6f76; --rule:#e4e2dd;
+    --red:#c8102e; --sea:#1f6f8b; --acc:var(--red);
+    --ok:#2f7d4f; --warn:#b7791f; --bad:#b3261e; --void:#8a8f98;
+    --r:10px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111214; --card:#1a1b1e; --ink:#ececec; --mute:#9aa0a8; --rule:#2c2e33;
+      --red:#e0485c; --sea:#4fa3c0; --ok:#5fb27f; --warn:#d9a13a; --bad:#e0645a; --void:#7d828a;
+    }
+  }
+  body.t-oxwich{ --acc:var(--sea); }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-bottom:calc(32px + env(safe-area-inset-bottom));
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  [hidden]{display:none !important}
+  .wrap{max-width:720px;margin:0 auto;padding:0 16px}
+
+  .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);padding-top:env(safe-area-inset-top)}
+  .toprow{display:flex;align-items:center;gap:12px;height:50px}
+  .toprow h1{font-size:17px;margin:0;flex:1}
+  .chip{border:1px solid var(--rule);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px}
+  .tabs{display:flex;gap:4px;padding:0 0 8px}
+  .tabs button{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;color:var(--mute);font-weight:600}
+  .tabs button.on{background:var(--card);color:var(--acc);box-shadow:0 0 0 1px var(--rule)}
+
+  .banner{margin:12px 0 0;padding:8px 12px;border-radius:8px;font-size:13px;
+          background:color-mix(in srgb,var(--warn) 16%,var(--card))}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 8px;flex-wrap:wrap}
+  .small{font-size:12.5px} .mute{color:var(--mute)} .mono{font-family:ui-monospace,Menlo,monospace}
+  .empty{color:var(--mute);text-align:center;padding:28px 0}
+
+  .btn{border:1px solid var(--rule);background:var(--card);border-radius:8px;padding:8px 12px;font-weight:600}
+  .btn.sm{padding:5px 10px;font-size:13px}
+  .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn.ghost{background:transparent}
+  .btn.danger{color:var(--bad)}
+  .btn.on{border-color:var(--acc);color:var(--acc)}
+  .btn.wide{width:100%;margin-top:18px}
+  .btn:disabled{opacity:.5}
+  .linkbtn{border:0;background:none;color:var(--acc);padding:10px 0;font-weight:600}
+
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:14px}
+  .form{display:grid;gap:10px;margin:10px 0}
+  .form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+  .form h2{margin:0;font-size:18px}
+  .login{margin-top:40px}
+  input,select{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-width:0;width:100%;font-size:16px}
+  input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:0}
+
+  /* Tickets */
+  .game{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);margin:8px 0;overflow:hidden}
+  .game.past{opacity:.78}
+  .ghead{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:12px 14px}
+  .ha{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--red)}
+  .ha.A{background:transparent;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+  .gmain{flex:1;min-width:0;display:grid}
+  .opp{font-weight:650}
+  .sub{font-size:13px;color:var(--mute)}
+  .flag{font-size:12px;color:var(--mute)}
+  .flag.bad{color:var(--bad)}
+  .tally{flex:none;max-width:40%;text-align:right;font-size:12.5px;color:var(--mute)}
+  .tally.warn{color:var(--acc);font-weight:600}
+  .seats{border-top:1px solid var(--rule);padding:4px 14px 12px}
+  .seat{display:grid;grid-template-columns:58px 1fr auto;gap:6px 8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--rule)}
+  .seat .lbl{font-size:13px;font-weight:650;color:var(--mute)}
+  .seat.st-assigned .lbl{color:var(--ok)}
+  .seat.st-void .lbl{color:var(--void)}
+  .seat.st-void input{text-decoration:line-through;color:var(--void)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .meta{grid-column:2/-1;font-size:12px;color:var(--mute)}
+  .gtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:10px}
+  @media (max-width:520px){
+    .seat{grid-template-columns:52px 1fr}
+    .seat .acts{grid-column:2}
+  }
+
+  /* Stock */
+  .search{margin-top:14px}
+  .search input{padding:10px 12px}
+  .seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--card);flex:none}
+  .seg button{border:0;background:none;padding:6px 10px;font-size:13px;font-weight:600;color:var(--mute)}
+  .seg button+button{border-left:1px solid var(--rule)}
+  .seg button.on{color:#fff;background:var(--acc)}
+  .seg button.on.have{background:var(--ok)}
+  .seg button.on.low{background:var(--warn)}
+  .seg button.on.out{background:var(--bad)}
+  .ghd{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:18px 2px 6px}
+  .group{background:var(--card);border:1px solid var(--rule);border-radius:var(--r)}
+  .item{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-top:1px solid var(--rule)}
+  .item:first-child{border-top:0}
+  .iname{flex:1;min-width:0;display:grid;text-align:left;border:0;background:none;padding:2px 0}
+  .iname .meta{font-size:12px;color:var(--mute)}
+  .item.st-low .iname{color:var(--warn)}
+  .item.st-out .iname{color:var(--bad)}
+  .item.retired .iname{color:var(--mute)}
+  .item.editing{display:grid;gap:8px;padding:12px 14px}
+
+  /* Sheet + toast */
+  .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+  .sheet-card{background:var(--bg);width:100%;max-width:520px;max-height:85vh;overflow:auto;border-radius:14px 14px 0 0;
+              padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+  #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;
+         background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;
+         max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body class="t-tickets">
+<header class="top">
+  <div class="wrap toprow">
+    <h1>Unwin Admin</h1>
+    <button id="who" class="chip" data-act="who" hidden></button>
+  </div>
+  <div class="wrap">
+    <nav id="tabs" class="tabs" hidden>
+      <button data-act="tab" data-tab="tickets">Arsenal tickets</button>
+      <button data-act="tab" data-tab="oxwich">Oxwich stock</button>
+    </nav>
+  </div>
+</header>
+<main id="view" class="wrap"></main>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================================================================
+   UNWIN ADMIN
+   Single file, no build step, served as-is by GitHub Pages.
+
+   Every read and write is an RPC that carries the signed-in member's
+   id and four-digit code; the tables themselves are closed to the
+   public key (schema.sql). The last good load is mirrored in
+   localStorage so the app opens offline, read-only.
+
+   Design notes live in HANDOFF.txt.
+   ================================================================ */
+
+/* ---------- 1. Config + storage ---------- */
+const CONFIG = {
+  url: "https://iyojwrkfqcxpwdoigmuz.supabase.co",
+  anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml5b2p3cmtmcWN4cHdkb2lnbXV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzc1NTQsImV4cCI6MjA5ODIxMzU1NH0.rtduCfAYXYc2GtUZIE2TXKYKYzSp429y-IakQ5t43YE"
+};
+
+const mem = new Map();
+const LS = {
+  get(k){ try { return localStorage.getItem(k); } catch { return mem.get(k) ?? null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch { mem.set(k,v); } },
+  del(k){ try { localStorage.removeItem(k); } catch { mem.delete(k); } },
+  json(k,fb){ const r=this.get(k); if(!r) return fb; try{ return JSON.parse(r); }catch{ this.del(k); return fb; } }
+};
+const K = { me:"ua_me", pin:"ua_pin", cache:"ua_cache", cacheAt:"ua_cache_at", tab:"ua_tab" };
+
+const SB = {
+  async rpc(fn, args){
+    const k = CONFIG.anonKey;
+    const res = await fetch(CONFIG.url + "/rest/v1/rpc/" + fn, {
+      method:"POST",
+      headers:{ apikey:k, Authorization:`Bearer ${k}`, "Content-Type":"application/json" },
+      body:JSON.stringify(args)
+    });
+    const text = await res.text();
+    if(!res.ok){
+      let body = {}; try { body = JSON.parse(text); } catch {}
+      const err = new Error(body.message || ("HTTP " + res.status));
+      err.code = body.code; err.status = res.status;
+      throw err;
+    }
+    return text ? JSON.parse(text) : null;
+  }
+};
+
+/* ---------- 2. Constants + utilities ---------- */
+// Mirrors ua_seats() in schema.sql.
+const SEATS = { H:["DC1","DC2","GA1","GA2","GA3","GA4"], A:["AW1","AW2","AW3","AW4"] };
+const seatName = k => ({ DC:"DC", GA:"GA", AW:"Away" })[k.slice(0,2)] + " " + k.slice(2);
+
+const CATEGORIES = ["Soft drinks","Beer & wine","Tea & coffee","Breakfast","Tins & jars","Pasta, rice & grains",
+  "Oils & sauces","Herbs & spices","Snacks & treats","Fridge & freezer","Cleaning","Paper & household",
+  "Toiletries","Dog","Kitchen kit"];
+const STATUS = [["have","Have"],["low","Low"],["out","Out"]];
+
+const $  = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byName = (a,b) => a.name.localeCompare(b.name);
+const TZ = "Europe/London";
+const fmtKick  = iso => new Intl.DateTimeFormat("en-GB",{ timeZone:TZ, weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }).format(new Date(iso));
+const fmtShort = iso => new Intl.DateTimeFormat("en-GB",{ timeZone:TZ, day:"numeric", month:"short" }).format(new Date(iso));
+function ago(iso){
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if(m < 1) return "just now";
+  if(m < 60) return m + " min ago";
+  if(m < 48*60) return Math.round(m/60) + " h ago";
+  return fmtShort(iso);
+}
+
+let toastTimer;
+function toast(msg){
+  const t = $("#toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 3500);
+}
+function friendly(e){
+  if(e.code === "P0004") return e.message;
+  if(!e.status) return "No connection: nothing was saved.";
+  return "Couldn't save: " + e.message;
+}
+const typing = () => { const a = document.activeElement; return !!a && a.matches("input,select") && !!a.closest("#view,#sheet"); };
+
+// Trigram similarity, the same idea as Postgres pg_trgm: each word is
+// padded and cut into three-letter pieces, and the score is the share
+// of pieces two strings have in common. Copes with typos ("chikpeas")
+// and partial words; a plain substring match always counts.
+function grams(s){
+  const set = new Set();
+  for(const w of s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)){
+    const p = "  " + w + " ";
+    for(let i = 0; i < p.length - 2; i++) set.add(p.slice(i, i+3));
+  }
+  return set;
+}
+function sim(a, b){
+  const A = grams(a), B = grams(b);
+  if(!A.size || !B.size) return 0;
+  let n = 0; for(const g of A) if(B.has(g)) n++;
+  return n / (A.size + B.size - n);
+}
+function score(q, name){
+  const ql = q.toLowerCase().trim(), nl = name.toLowerCase();
+  if(nl.includes(ql)) return 1;
+  return Math.max(sim(ql, nl), ...nl.split(/[^a-z0-9]+/).filter(Boolean).map(w => sim(ql, w)));
+}
+
+/* ---------- 3. State + data ---------- */
+const state = {
+  me: LS.json(K.me, null), pin: LS.get(K.pin) || "",
+  data: LS.json(K.cache, null), at: LS.get(K.cacheAt),
+  tab: LS.get(K.tab) === "oxwich" ? "oxwich" : "tickets",
+  offline: false, loading: false,
+  open: new Set(), showPast: false, addingGame: false,
+  filter: "all", q: "", editing: null,
+  busy: new Set(), sheet: false, roster: null, newCode: null
+};
+
+const rpc = (fn, args) => SB.rpc(fn, { p_member: state.me.id, p_pin: state.pin, ...args });
+
+async function load(){
+  if(!state.me) return;
+  state.loading = true;
+  try{
+    const d = await rpc("ua_load", {});
+    state.data = d; state.offline = false; state.at = new Date().toISOString();
+    if(d.me){ state.me = d.me; LS.set(K.me, JSON.stringify(d.me)); }
+    LS.set(K.cache, JSON.stringify(d)); LS.set(K.cacheAt, state.at);
+  }catch(e){
+    if(e.code === "P0003") return signOut("That code no longer works: sign in again.");
+    state.offline = true;
+  }finally{
+    state.loading = false;
+  }
+  if(!typing()) render();
+}
+
+// One write at a time per thing; the button is disabled while it's in
+// flight, and the page reloads from the database afterwards.
+async function write(key, fn, btn){
+  if(state.busy.has(key)) return;
+  state.busy.add(key);
+  if(btn) btn.disabled = true;
+  try{ await fn(); }
+  catch(e){
+    if(e.code === "P0003"){ state.busy.delete(key); return signOut("That code no longer works: sign in again."); }
+    toast(friendly(e));
+  }
+  finally{ state.busy.delete(key); }
+  await load();
+  render();
+}
+
+function signOut(msg){
+  [K.me, K.pin, K.cache, K.cacheAt].forEach(k => LS.del(k));
+  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"" });
+  render();
+  if(msg) toast(msg);
+}
+
+async function login(name, pin, btn){
+  if(btn.disabled) return;
+  btn.disabled = true;
+  try{
+    const rows = await SB.rpc("ua_login", { p_name:String(name).trim(), p_pin:String(pin).trim() });
+    if(!rows || !rows.length){ toast("Name or code not recognised."); return; }
+    state.me = rows[0]; state.pin = String(pin).trim();
+    LS.set(K.me, JSON.stringify(state.me)); LS.set(K.pin, state.pin);
+    state.data = null; render();
+    await load();
+  }catch(e){ toast(e.status ? e.message : "No connection."); }
+  finally{ btn.disabled = false; }
+}
+
+/* ---------- 4. Render ---------- */
+function render(){
+  document.body.className = "t-" + state.tab;
+  const who = $("#who");
+  who.hidden = !state.me; who.textContent = state.me ? state.me.name : "";
+  $("#tabs").hidden = !state.me;
+  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
+  const v = $("#view");
+  if(!state.me){ v.innerHTML = loginHtml(); renderSheet(); return; }
+  const body = !state.data
+    ? `<p class="empty">${state.offline ? "Can't reach the database and nothing's saved on this device yet." : "Loading…"}</p>`
+    : (state.tab === "tickets" ? ticketsHtml() : stockHtml());
+  v.innerHTML = bannerHtml() + body;
+  renderSheet();
+}
+
+function bannerHtml(){
+  if(!state.offline || !state.data) return "";
+  return `<div class="banner">Offline: showing what was loaded ${state.at ? esc(ago(state.at)) : "earlier"}. Changes won't save until you're back online.</div>`;
+}
+
+function loginHtml(){
+  return `<form class="card form login" data-form="login">
+    <h2>Sign in</h2>
+    <label>Name <input name="name" autocomplete="off" autocapitalize="words" required></label>
+    <label>Code <input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+    <button class="btn primary">Sign in</button>
+    <p class="mute small">Your four-digit code comes from the family admin.</p>
+  </form>`;
+}
+
+/* ---------- 4a. Tickets ---------- */
+function ticketsHtml(){
+  const d = state.data, now = Date.now();
+  const games = d.games || [];
+  const live = g => new Date(g.kickoff).getTime() > now - 3*3600e3;
+  const up = games.filter(live), past = games.filter(g => !live(g)).reverse();
+  const seats = {};
+  for(const t of d.tickets || []) (seats[t.game_id] ||= {})[t.seat] = t;
+
+  let h = `<div class="bar">
+      <span class="mute small">${d.synced_at ? "Arsenal's calendar checked " + esc(ago(d.synced_at)) : "Arsenal's calendar hasn't synced yet"}</span>
+      <button class="btn sm" data-act="add-game">${state.addingGame ? "Cancel" : "+ Add game"}</button>
+    </div>`;
+  if(state.addingGame) h += addGameHtml();
+  h += up.length ? up.map(g => gameHtml(g, seats[g.id] || {}, false)).join("") : `<p class="empty">No upcoming games.</p>`;
+  if(past.length){
+    h += `<button class="linkbtn" data-act="past">${state.showPast ? "Hide" : "Show"} recent games (${past.length})</button>`;
+    if(state.showPast) h += past.map(g => gameHtml(g, seats[g.id] || {}, true)).join("");
+  }
+  const names = [...new Set([...(d.members || []), ...(d.holders || [])])].sort();
+  h += `<datalist id="holders">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+  return h;
+}
+
+function addGameHtml(){
+  return `<form class="card form" data-form="game">
+    <label>Kick-off <input type="datetime-local" name="ko" required></label>
+    <label>Opponent <input name="opp" maxlength="60" autocomplete="off" required></label>
+    <label>Where <select name="v"><option value="H">Home (DC + GA seats)</option><option value="A">Away</option></select></label>
+    <label>Competition <input name="comp" maxlength="40" autocomplete="off" placeholder="e.g. FA Cup"></label>
+    <button class="btn primary">Add game</button>
+  </form>`;
+}
+
+function gameHtml(g, seats, isPast){
+  const keys = SEATS[g.venue] || [];
+  const count = s => keys.filter(k => (seats[k]?.status || "free") === s).length;
+  const going = count("assigned"), voided = count("void"), free = count("free");
+  const tally = [going && `${going} going`, voided && `${voided} void`, free && `${free} free`].filter(Boolean).join(" · ");
+  const open = state.open.has(g.id);
+  const flags = [
+    g.gone && `<span class="flag bad">No longer in Arsenal's calendar</span>`,
+    g.source === "manual" && `<span class="flag">Added by hand</span>`,
+    g.override && `<span class="flag">Seat layout set by hand</span>`
+  ].filter(Boolean).join("");
+  return `<section class="game${isPast ? " past" : ""}">
+    <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
+      <span class="ha ${g.venue}">${g.venue}</span>
+      <span class="gmain">
+        <span class="opp">${esc(g.opponent)}</span>
+        <span class="sub">${esc(fmtKick(g.kickoff))}${g.competition ? " · " + esc(g.competition) : ""}</span>
+        ${flags}
+      </span>
+      <span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>
+    </button>
+    ${open ? seatsHtml(g, seats, keys) : ""}
+  </section>`;
+}
+
+function seatsHtml(g, seats, keys){
+  const gid = esc(g.id);
+  const rows = keys.map(k => {
+    const t = seats[k], st = t?.status || "free";
+    const verb = { free:"Cleared", assigned:"Assigned", void:"Voided" }[st];
+    const meta = t && t.by ? `${verb} by ${esc(t.by)}, ${esc(fmtShort(t.at))}` : "";
+    const ds = `data-game="${gid}" data-seat="${k}"`;
+    return `<div class="seat st-${st}">
+      <span class="lbl">${seatName(k)}</span>
+      <input class="holder" ${ds} value="${esc(t?.holder || "")}" placeholder="${st === "void" ? "Void" : "Name"}" list="holders" autocomplete="off" enterkeyhint="done" maxlength="60">
+      <span class="acts">
+        <button class="btn sm" data-act="seat-save" ${ds}>Save</button>
+        ${st === "void"
+          ? `<button class="btn sm" data-act="seat-restore" ${ds}>Unvoid</button>`
+          : `<button class="btn sm ghost" data-act="seat-void" ${ds}>Void</button>`}
+        ${st !== "free" ? `<button class="btn sm ghost" data-act="seat-clear" ${ds}>Clear</button>` : ""}
+      </span>
+      ${meta ? `<span class="meta">${meta}</span>` : ""}
+    </div>`;
+  }).join("");
+  const canDelete = g.source === "manual" || g.gone;
+  return `<div class="seats">${rows}
+    <div class="gtools">
+      <span class="mute small">Seats:</span>
+      <button class="btn sm${g.venue === "H" ? " on" : ""}" data-act="venue" data-id="${gid}" data-v="H">Home</button>
+      <button class="btn sm${g.venue === "A" ? " on" : ""}" data-act="venue" data-id="${gid}" data-v="A">Away</button>
+      ${g.override ? `<button class="btn sm ghost" data-act="venue" data-id="${gid}" data-v="">Use calendar's</button>` : ""}
+      ${canDelete ? `<button class="btn sm danger" data-act="del-game" data-id="${gid}">Delete game</button>` : ""}
+    </div>
+  </div>`;
+}
+
+function seatWrite(gameId, seat, status, btn){
+  const t = (state.data.tickets || []).find(x => x.game_id === gameId && x.seat === seat);
+  const inp = $(`.holder[data-game="${CSS.escape(gameId)}"][data-seat="${seat}"]`);
+  const holder = inp ? inp.value.trim() : (t?.holder || "");
+  if(status === "restore") status = holder ? "assigned" : "free";
+  if(status === "assigned" && !holder){ toast("Type a name first, or use Clear."); inp?.focus(); return; }
+  if(status === "assigned" && t?.status === "assigned" && t.holder === holder) return;
+  write(gameId + "|" + seat, async () => {
+    const r = await rpc("ua_set_seat", { p_game:gameId, p_seat:seat, p_status:status, p_holder:holder || null, p_expect:t ? t.at : null });
+    if(r && r.ok === false) toast("Someone else changed this seat just now. Here's the latest.");
+  }, btn);
+}
+
+/* ---------- 4b. Oxwich stock ---------- */
+function allCategories(){
+  const extra = [...new Set((state.data?.stock || []).map(i => i.category))].filter(c => !CATEGORIES.includes(c)).sort();
+  return [...CATEGORIES, ...extra];
+}
+
+function stockHtml(){
+  const live = (state.data.stock || []).filter(i => !i.retired);
+  const toBuy = live.filter(i => i.status !== "have").length;
+  return `<div class="search"><input id="stockq" type="search" placeholder="Search, or type something new to add it" value="${esc(state.q)}" autocomplete="off" enterkeyhint="search"></div>
+    <div class="bar">
+      <span class="seg">
+        <button class="${state.filter === "all" ? "on" : ""}" data-act="filter" data-f="all">Everything (${live.length})</button>
+        <button class="${state.filter === "buy" ? "on" : ""}" data-act="filter" data-f="buy">To buy (${toBuy})</button>
+      </span>
+      ${toBuy ? `<button class="btn sm" data-act="share-list">Share list</button>` : ""}
+    </div>
+    <div id="stocklist">${stockListHtml()}</div>
+    <datalist id="cats">${allCategories().map(c => `<option value="${esc(c)}">`).join("")}</datalist>`;
+}
+
+function stockListHtml(){
+  const items = state.data.stock || [];
+  const wanted = i => state.filter === "all" || i.status !== "have";
+  const q = state.q.trim();
+
+  if(q){
+    const scored = items.map(i => ({ i, s:score(q, i.name) })).filter(x => x.s >= 0.3)
+      .sort((a,b) => b.s - a.s || byName(a.i, b.i));
+    const hits = scored.filter(x => !x.i.retired && wanted(x.i)).map(x => x.i);
+    const gone = scored.filter(x => x.i.retired).map(x => x.i);
+    const exact = items.some(i => i.name.toLowerCase() === q.toLowerCase());
+    let h = hits.length ? `<div class="group">${hits.map(itemHtml).join("")}</div>` : "";
+    if(gone.length) h += `<h3 class="ghd">Removed before</h3><div class="group">${gone.map(i => `
+      <div class="item retired">
+        <span class="iname">${esc(i.name)}<span class="meta">${esc(i.category)}</span></span>
+        <button class="btn sm" data-act="restore" data-id="${i.id}">Put back</button>
+      </div>`).join("")}</div>`;
+    if(!exact) h += addItemHtml(q, scored[0]?.i.category);
+    return h || `<p class="empty">Nothing matches.</p>`;
+  }
+
+  const groups = new Map(allCategories().map(c => [c, []]));
+  for(const i of items) if(!i.retired && wanted(i)) groups.get(i.category)?.push(i);
+  let h = "";
+  for(const [c, list] of groups) if(list.length)
+    h += `<h3 class="ghd">${esc(c)}</h3><div class="group">${list.sort(byName).map(itemHtml).join("")}</div>`;
+  return h || `<p class="empty">${state.filter === "buy" ? "Nothing to buy: everything's marked as in." : "No items yet."}</p>`;
+}
+
+function itemHtml(i){
+  if(state.editing === i.id) return editItemHtml(i);
+  const meta = i.status !== "have" && i.by
+    ? `<span class="meta">${i.status === "low" ? "Running low" : "Run out"} · ${esc(i.by)}, ${esc(fmtShort(i.at))}</span>` : "";
+  return `<div class="item st-${i.status}">
+    <button class="iname" data-act="edit" data-id="${i.id}">${esc(i.name)}${meta}</button>
+    <span class="seg">${STATUS.map(([s,l]) =>
+      `<button class="${i.status === s ? "on " + s : ""}" data-act="st" data-id="${i.id}" data-st="${s}">${l}</button>`).join("")}</span>
+  </div>`;
+}
+
+function editItemHtml(i){
+  return `<form class="item editing" data-form="edit" data-id="${i.id}">
+    <input name="name" value="${esc(i.name)}" maxlength="60" required autocomplete="off">
+    <input name="cat" value="${esc(i.category)}" list="cats" maxlength="40" required autocomplete="off">
+    <span class="acts">
+      <button class="btn sm primary">Save</button>
+      <button type="button" class="btn sm ghost" data-act="cancel-edit">Cancel</button>
+      <button type="button" class="btn sm danger" data-act="retire" data-id="${i.id}">Remove</button>
+    </span>
+  </form>`;
+}
+
+function addItemHtml(q, guessCat){
+  return `<form class="card form" data-form="add" style="margin-top:12px">
+    <strong>Add “${esc(q)}”</strong>
+    <label>Category <input name="cat" list="cats" maxlength="40" required autocomplete="off" value="${esc(guessCat || "")}" placeholder="e.g. Kitchen kit"></label>
+    <label>Right now <select name="st">
+      <option value="have">We have it</option><option value="low">Running low</option><option value="out">Need to buy</option>
+    </select></label>
+    <button class="btn primary">Add</button>
+  </form>`;
+}
+
+function shareList(){
+  const live = (state.data.stock || []).filter(i => !i.retired && i.status !== "have");
+  const lines = ["Oxwich: to buy", ""];
+  for(const c of allCategories()){
+    const list = live.filter(i => i.category === c).sort(byName);
+    if(!list.length) continue;
+    lines.push(c, ...list.map(i => `- ${i.name}${i.status === "low" ? " (low)" : ""}`), "");
+  }
+  const text = lines.join("\n").trim();
+  if(navigator.share){ navigator.share({ text }).catch(()=>{}); return; }
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+    .then(() => toast("Copied. Paste it wherever you like."), () => toast("Couldn't copy on this device."));
+}
+
+/* ---------- 4c. Account sheet ---------- */
+function renderSheet(){
+  const s = $("#sheet");
+  if(!state.sheet || !state.me){ s.hidden = true; s.innerHTML = ""; return; }
+  s.hidden = false;
+  let h = `<div class="sheet-card">
+    <div class="bar"><strong>Signed in as ${esc(state.me.name)}</strong><button class="btn sm ghost" data-act="close-sheet">Close</button></div>`;
+  if(state.me.is_admin){
+    h += `<h3 class="ghd">Family codes</h3>`;
+    h += state.roster
+      ? `<div class="group">${state.roster.map(r => `<div class="item"><span class="iname">${esc(r.name)}${r.is_admin ? `<span class="meta">admin</span>` : ""}</span><span class="mono">${esc(r.pin)}</span></div>`).join("")}</div>`
+      : `<p class="mute small">Loading…</p>`;
+    if(state.newCode) h += `<p class="banner">${esc(state.newCode.name)}'s code is <strong class="mono">${esc(state.newCode.pin)}</strong>. Send it to them.</p>`;
+    h += `<form class="form" data-form="member">
+      <label>Add someone <input name="name" maxlength="40" required autocomplete="off" placeholder="Name"></label>
+      <button class="btn primary">Add and make a code</button>
+    </form>`;
+  }
+  h += `<button class="btn danger wide" data-act="signout">Sign out</button></div>`;
+  s.innerHTML = h;
+}
+
+async function loadRoster(){
+  try{ state.roster = await rpc("ua_roster", {}); }
+  catch(e){ toast(friendly(e)); state.roster = []; }
+  renderSheet();
+}
+
+/* ---------- 5. Events ---------- */
+const findItem = id => (state.data?.stock || []).find(i => i.id === id);
+
+document.addEventListener("click", e => {
+  if(e.target.id === "sheet"){ state.sheet = false; renderSheet(); return; }
+  const b = e.target.closest("[data-act]");
+  if(!b) return;
+  const id = b.dataset.id;
+  switch(b.dataset.act){
+    case "tab":
+      state.tab = b.dataset.tab; LS.set(K.tab, state.tab); state.editing = null; render(); window.scrollTo(0,0); break;
+    case "who":
+      state.sheet = true; state.newCode = null; state.roster = null; renderSheet();
+      if(state.me.is_admin) loadRoster();
+      break;
+    case "close-sheet": state.sheet = false; renderSheet(); break;
+    case "signout": signOut(); break;
+
+    case "toggle": state.open.has(id) ? state.open.delete(id) : state.open.add(id); render(); break;
+    case "past": state.showPast = !state.showPast; render(); break;
+    case "add-game": state.addingGame = !state.addingGame; render(); break;
+    case "seat-save":    seatWrite(b.dataset.game, b.dataset.seat, "assigned", b); break;
+    case "seat-void":    seatWrite(b.dataset.game, b.dataset.seat, "void", b); break;
+    case "seat-restore": seatWrite(b.dataset.game, b.dataset.seat, "restore", b); break;
+    case "seat-clear":   seatWrite(b.dataset.game, b.dataset.seat, "free", b); break;
+    case "venue": {
+      const g = state.data.games.find(x => x.id === id);
+      const v = b.dataset.v || null;
+      if(!g || (v ? v === g.venue : !g.override)) break;
+      write("venue|" + id, () => rpc("ua_set_venue", { p_game:id, p_venue:v }), b);
+      break;
+    }
+    case "del-game": {
+      const g = state.data.games.find(x => x.id === id);
+      if(g && confirm(`Delete ${g.opponent} (${fmtKick(g.kickoff)})? Its seats go with it.`))
+        write("del|" + id, () => rpc("ua_delete_game", { p_game:id }), b);
+      break;
+    }
+
+    case "filter": state.filter = b.dataset.f; render(); break;
+    case "share-list": shareList(); break;
+    case "st": {
+      const i = findItem(id);
+      if(!i || i.status === b.dataset.st) break;
+      Object.assign(i, { status:b.dataset.st, by:state.me.name, at:new Date().toISOString() });
+      $("#stocklist").innerHTML = stockListHtml();
+      write("st|" + id, () => rpc("ua_stock_set", { p_id:id, p_status:i.status }));
+      break;
+    }
+    case "edit": state.editing = id; $("#stocklist").innerHTML = stockListHtml(); break;
+    case "cancel-edit": state.editing = null; $("#stocklist").innerHTML = stockListHtml(); break;
+    case "retire": {
+      const i = findItem(id);
+      if(i) write("edit|" + id, async () => {
+        await rpc("ua_stock_edit", { p_id:id, p_name:i.name, p_category:i.category, p_retired:true });
+        state.editing = null;
+        toast(`Removed ${i.name}. Search for it to put it back.`);
+      }, b);
+      break;
+    }
+    case "restore": {
+      const i = findItem(id);
+      if(i) write("add|" + i.name.toLowerCase(), async () => {
+        await rpc("ua_stock_add", { p_name:i.name, p_category:i.category, p_status:"have" });
+        state.q = "";
+      }, b);
+      break;
+    }
+  }
+});
+
+document.addEventListener("submit", e => {
+  const f = e.target.closest("form[data-form]");
+  if(!f) return;
+  e.preventDefault();
+  const fd = new FormData(f), btn = f.querySelector("button:not([type=button])");
+  const val = k => String(fd.get(k) || "").trim();
+  switch(f.dataset.form){
+    case "login": login(val("name"), val("pin"), btn); break;
+    case "game": {
+      const ko = new Date(val("ko"));
+      if(isNaN(ko)){ toast("Pick a kick-off date and time."); break; }
+      write("game", async () => {
+        await rpc("ua_add_game", { p_kickoff:ko.toISOString(), p_opponent:val("opp"), p_venue:val("v"), p_competition:val("comp") || null });
+        state.addingGame = false;
+      }, btn);
+      break;
+    }
+    case "add": {
+      const name = state.q.trim();
+      write("add|" + name.toLowerCase(), async () => {
+        await rpc("ua_stock_add", { p_name:name, p_category:val("cat"), p_status:val("st") });
+        state.q = "";
+      }, btn);
+      break;
+    }
+    case "edit": {
+      const id = f.dataset.id;
+      write("edit|" + id, async () => {
+        await rpc("ua_stock_edit", { p_id:id, p_name:val("name"), p_category:val("cat"), p_retired:false });
+        state.editing = null;
+      }, btn);
+      break;
+    }
+    case "member": {
+      if(btn.disabled) break;
+      btn.disabled = true;
+      rpc("ua_create_member", { p_name:val("name") })
+        .then(rows => { state.newCode = rows && rows[0]; return loadRoster(); })
+        .catch(err => { toast(friendly(err)); btn.disabled = false; });
+      break;
+    }
+  }
+});
+
+document.addEventListener("keydown", e => {
+  if(e.key === "Enter" && e.target.matches(".holder")){
+    e.preventDefault();
+    seatWrite(e.target.dataset.game, e.target.dataset.seat, "assigned");
+  }
+});
+
+document.addEventListener("input", e => {
+  if(e.target.id === "stockq"){
+    state.q = e.target.value; state.editing = null;
+    $("#stocklist").innerHTML = stockListHtml();
+  }
+});
+
+document.addEventListener("visibilitychange", () => { if(!document.hidden && state.me) load(); });
+setInterval(() => { if(state.me && !document.hidden && !typing()) load(); }, 5 * 60 * 1000);
+
+/* ---------- 6. Boot ---------- */
+render();
+if(state.me) load();
+</script>
+</body>
+</html>

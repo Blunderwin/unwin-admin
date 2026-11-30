@@ -1,0 +1,208 @@
+UNWIN ADMIN — HANDOFF
+A family admin app: tabs for different household jobs. Single static
+index.html on GitHub Pages, data in Supabase. Each section is
+single-topic with a KEYWORDS line. Open work lives in §10. Cross-refs are
+§N (Name). Code is cited by identifier, never by line number. Where this
+doc and the code disagree, the code wins.
+
+SECTION INDEX
+§0   Global Invariants
+§1   Architecture & Deploy
+§2   Data Model
+§3   Access: Codes, Members & Admin
+§4   Arsenal Tickets
+§5   Fixture Feed (ECAL calendar sync)
+§6   Oxwich Stock
+§7   App Structure (index.html)
+§8   SQL Files & Run Order
+§9   Tooling: bolitho, git, surfaces
+§10  Open Items
+
+════════════════════════════════════════════════════════════
+§0  GLOBAL INVARIANTS
+KEYWORDS: rules, invariants, public repo, service key, ua_ prefix, secrets
+════════════════════════════════════════════════════════════
+- The repo is public. No names, codes, addresses, receipts or the feed
+  link ever go in a file. Names and stock live only in Supabase.
+- Every database object is prefixed ua_. The Supabase project is shared
+  with pl-predictions (pl_) and Whist; never touch their objects.
+- The anon key in index.html is public by design. anon has no table
+  access: every read and write is a security-definer RPC that checks
+  the caller's code first (§3).
+- SUPABASE_SERVICE_KEY and ARSENAL_ICS_URL live only in repo secrets and
+  are used only by the GitHub Action (§5).
+- Writes never fail silently: the app shows the error and reloads.
+
+════════════════════════════════════════════════════════════
+§1  ARCHITECTURE & DEPLOY
+KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
+════════════════════════════════════════════════════════════
+- index.html is the whole app: no framework, no build, no dependencies.
+  GitHub Pages serves main as-is; deploy = push to main.
+- Supabase project iyojwrkfqcxpwdoigmuz (shared, see §0). The page talks
+  to PostgREST RPCs directly through SB.rpc.
+- One GitHub Action, sync-arsenal.yml, runs scripts/sync-arsenal.mjs
+  every 6 hours and on demand (§5).
+
+════════════════════════════════════════════════════════════
+§2  DATA MODEL
+KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, schema.sql
+════════════════════════════════════════════════════════════
+- ua_members: id, name (unique, any case), pin, is_admin.
+- ua_games: id (the calendar event's UID, or "manual-<uuid>"), source
+  (ics | manual), kickoff (UTC), opponent, venue (H | A from the feed),
+  venue_override (H | A, set by hand), competition, title, location,
+  gone (vanished from the feed), seen_at (last sync that saw it).
+- ua_tickets: one row per (game_id, seat) once a seat is touched;
+  status free | assigned | void, holder, updated_by, updated_at. No row
+  means free. Deleting a game deletes its seats.
+- ua_stock: id, name (unique, any case), category, status
+  have | low | out, retired (removed but remembered), updated_by,
+  updated_at.
+- RLS is on for all four with no policies, and grants are revoked from
+  anon and authenticated.
+
+════════════════════════════════════════════════════════════
+§3  ACCESS: CODES, MEMBERS & ADMIN
+KEYWORDS: pin, four-digit code, ua_pin_ok, ua_login, ua_first_admin, ua_create_member, ua_roster, admin, brute force
+════════════════════════════════════════════════════════════
+- One four-digit code per family member, checked only in the database.
+  Every RPC takes p_member + p_pin and calls ua_pin_ok first.
+- ua_pin_ok takes an advisory lock per member and sleeps 1s on a miss,
+  so guesses queue and all 10,000 codes take hours. Not real auth; real
+  security would be Supabase Auth.
+- Wrong code → errcode P0003; the app signs out. Readable refusals →
+  P0004; the app shows the message as-is.
+- ua_first_admin(name) is SQL-editor only, works once while there are no
+  members, and generates the code, so no code is ever in a file.
+- Admin only (from the name button in the app): ua_create_member makes a
+  code and shows it once; ua_roster lists everyone's codes.
+- Who did what: every ticket and stock write records updated_by, shown
+  in the app as "by <name>, <date>".
+
+════════════════════════════════════════════════════════════
+§4  ARSENAL TICKETS
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game
+════════════════════════════════════════════════════════════
+- Seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
+  Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
+  change both together.
+- Each seat is free, assigned (needs a name) or void (not being used;
+  the name is kept as a record). Unvoid goes back to assigned if there's
+  a name, otherwise free. Clear always goes to free.
+- Conflicts: the app sends the seat's updated_at as p_expect. If someone
+  changed the seat since, ua_set_seat writes nothing and returns
+  ok:false; the app says so and reloads. Writes to one game's seats are
+  queued by locking the game row.
+- Venue override: ua_set_venue fixes a wrong home/away (or picks a
+  layout for a neutral ground). Refused while any seat is assigned or
+  void, so a ticket can't vanish.
+- Manual games: "+ Add game" (ua_add_game) for anything the calendar
+  lacks. ua_delete_game deletes only manual games or ones marked gone.
+- The list shows games from 45 days back; games more than 3 hours past
+  kick-off move under "recent games".
+- Name suggestions come from family members plus every past holder.
+
+════════════════════════════════════════════════════════════
+§5  FIXTURE FEED (ECAL CALENDAR SYNC)
+KEYWORDS: ECAL, ics, iCal, ARSENAL_ICS_URL, sync-arsenal, parseIcs, toGame, VALARM, gone, seen_at, cron
+════════════════════════════════════════════════════════════
+- Source: Arsenal's official calendar, served by ECAL as a personal
+  .ics subscription link (repo secret ARSENAL_ICS_URL). Covers every
+  competition the club adds: Premier League, Champions League, cups.
+- Feed format as of Nov 2026: all times UTC ("Z"); SUMMARY is
+  "Arsenal vs Bournemouth (H)" or "Tottenham Hotspur vs Arsenal (A)";
+  DESCRIPTION starts "<competition> | Matchweek N | ...". Each event
+  has nested VALARM blocks with their own DESCRIPTION:Reminder, which
+  parseIcs skips. Some events carry placeholder metadata (zeroed
+  LAST-MODIFIED, no competition in DESCRIPTION); they still parse.
+- toGame: the (H)/(A) tag sets venue; without one, Arsenal named first
+  means home. Women's, academy and under-age games are skipped quietly.
+  Competition comes from the DESCRIPTION's first segment, then a keyword
+  search. Times without "Z" are read as London time.
+- Upsert key is the event UID, so a moved kick-off updates in place and
+  tickets stay attached. Columns not sent (venue_override, added_by)
+  are never overwritten.
+- After each sync, future ics games not seen this run are marked gone
+  and the Action log warns. A game that comes back is un-gone. If ECAL
+  ever re-issues a UID, the old row goes gone with its tickets; move
+  the names across and delete it.
+- The Action fails (red in GitHub) if the feed errors, is empty, or no
+  title can be read. Titles it can't read are listed as warnings.
+
+════════════════════════════════════════════════════════════
+§6  OXWICH STOCK
+KEYWORDS: stock, Oxwich, have, low, out, to buy, share list, trigram, score, retired, categories, CATEGORIES, seed-stock
+════════════════════════════════════════════════════════════
+- One line per thing you'd buy, kept broad ("Diet Coke" covers every
+  diet cola). Gluten-free and lactose-free stay separate because they
+  are needs. Seeded from the first big shop (seed-stock.sql); fresh
+  food that won't keep is left out.
+- Status Have / Low / Out. "To buy" shows Low + Out, and "Share list"
+  sends or copies it as text grouped by category.
+- Search and add are one box. Matching is trigram similarity (score in
+  index.html, the pg_trgm idea, done in the browser on the loaded list)
+  plus plain substring, so typos still find things. If nothing matches
+  exactly, an "Add" card appears with the category guessed from the
+  closest item.
+- Removing an item retires it rather than deleting it. Retired items
+  show under "Removed before" in search with "Put back"; adding the same
+  name again also brings it back (ua_stock_add upserts on lower(name)).
+- Categories: CATEGORIES in index.html sets the order; any other
+  category typed in appears after them, alphabetically.
+- Setting the same status twice is a no-op in ua_stock_set, so a double
+  tap doesn't rewrite who changed it.
+
+════════════════════════════════════════════════════════════
+§7  APP STRUCTURE (index.html)
+KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load, sheet, toast
+════════════════════════════════════════════════════════════
+- Sections in the script: 1 config + storage (CONFIG, LS, SB), 2
+  constants + utilities, 3 state + data (load, write, signOut, login),
+  4 render (4a tickets, 4b stock, 4c account sheet), 5 events
+  (delegated click/submit/keydown/input on data-act / data-form), 6 boot.
+- ua_load returns everything in one call. The last good copy is stored
+  in localStorage (ua_cache), so the app opens offline with a banner;
+  writes then fail with "No connection".
+- write(key, fn, btn): one in-flight write per key, the button disabled
+  meanwhile, then a full reload. Stock status changes update the screen
+  first and reload after.
+- Refreshes on return to the app and every 5 minutes, but never while
+  someone is typing in a field.
+- The name button opens the account sheet: sign out, and for admins the
+  family codes and "add someone".
+- Signing out clears the stored code and the cached data.
+
+════════════════════════════════════════════════════════════
+§8  SQL FILES & RUN ORDER
+KEYWORDS: schema.sql, seed-stock.sql, run order, ua_first_admin
+════════════════════════════════════════════════════════════
+Run in the Supabase SQL editor, in this order. All are safe to re-run.
+1. schema.sql: tables, lockdown, every function and grant.
+2. seed-stock.sql: the first Oxwich list (skips names that exist).
+3. Once only: select * from ua_first_admin('<your name>'); and keep
+   the code it returns. Not saved in a file because it's a one-off.
+
+════════════════════════════════════════════════════════════
+§9  TOOLING: BOLITHO, GIT, SURFACES
+KEYWORDS: bolitho, projects.lua, prefix, unwin-admin, github-personal, ssh, includeIf, surfaces, secrets
+════════════════════════════════════════════════════════════
+- Bolitho (mac) resolves `unwin-admin/<path>` through the project map in
+  ~/.config/pathway/projects.lua (key unwin-admin → ~/unwin-admin).
+  Unprefixed paths resolve elsewhere, so every path carries the prefix.
+- Git: clone at ~/unwin-admin, remote
+  git@github-personal:Blunderwin/unwin-admin.git. ~/.gitconfig includeIf
+  for ~/unwin-admin/ loads the personal identity. Shell: `unwin` cds in
+  and runs `work`; `ship "msg"` puts the branch live on main.
+- Repo secrets (Settings → Secrets and variables → Actions):
+  ARSENAL_ICS_URL, SUPABASE_URL, SUPABASE_SERVICE_KEY.
+- Surfaces: Zed terminal (git), GitHub Actions (sync), Supabase SQL
+  editor (SQL), browser console on the Pages site (RPCs with a code).
+
+════════════════════════════════════════════════════════════
+§10  OPEN ITEMS
+KEYWORDS: todo, PWA, icons, remove member, history
+════════════════════════════════════════════════════════════
+- Home-screen install: no manifest, service worker or icons yet.
+- No way to remove a family member or reset a code from the app.
+- No history of past seat or stock changes beyond the latest "by".

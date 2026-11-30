@@ -1,0 +1,22 @@
+name: Sync Arsenal fixtures
+
+on:
+  schedule:
+    # Every 6 hours. TV picks move kick-offs weeks ahead, and cup ties
+    # appear days after the draw, so this is plenty.
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: node scripts/sync-arsenal.mjs
+        env:
+          ARSENAL_ICS_URL: ${{ secrets.ARSENAL_ICS_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}

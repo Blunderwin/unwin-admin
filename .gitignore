@@ -1,0 +1,10 @@
+node_modules/
+*.local
+.DS_Store
+
+# Receipt photos and scans. Family purchases; the repo is public.
+receipts/
+*.heic
+*.jpg
+*.jpeg
+*.pdf
