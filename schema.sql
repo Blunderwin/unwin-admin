@@ -28,6 +28,8 @@ create table if not exists ua_members (
   created_at timestamptz not null default now()
 );
 create unique index if not exists ua_members_name on ua_members (lower(name));
+alter table ua_members add column if not exists feed_token uuid not null default gen_random_uuid();
+create unique index if not exists ua_members_feed on ua_members (feed_token);
 
 create table if not exists ua_games (
   id             text primary key,
@@ -83,6 +85,7 @@ create table if not exists ua_diary (
   created_at timestamptz not null default now()
 );
 create index if not exists ua_diary_starts on ua_diary (starts_at);
+alter table ua_diary add column if not exists created_by uuid references ua_members(id) on delete set null;
 
 -- PostgREST serves a function's result with the media type named by its
 -- return domain, so ua_diary_ics comes back as a calendar file. PostgREST
@@ -251,12 +254,11 @@ begin
                'by', m.name,
                'at', e.updated_at
              ) order by e.starts_at, e.id)
-        from ua_diary e
-        left join ua_members m on m.id = e.updated_by
-       where e.starts_at > now() - interval '45 days'), '[]'::jsonb),
-    'attendees', coalesce((
-      select jsonb_agg(distinct p order by p)
-        from ua_diary e, unnest(e.people) p), '[]'::jsonb),
+      from ua_diary e
+      left join ua_members m on m.id = e.updated_by
+     where e.starts_at > now() - interval '45 days'
+       and ua_diary_visible(e.people, e.created_by, p_member)), '[]'::jsonb),
+  'feed', (select m.feed_token from ua_members m where m.id = p_member),
     'synced_at', (select max(g.seen_at) from ua_games g where g.source = 'ics')
   );
 end;
@@ -476,6 +478,18 @@ $fn$;
 
 
 -- ---------- Diary ----------
+-- An event is seen, edited and deleted only by the people on it and
+-- whoever added it. people holds member names, matched in any case.
+create or replace function ua_diary_visible(p_people text[], p_created_by uuid, p_member uuid)
+returns boolean
+language sql stable as $fn$
+  select coalesce(p_created_by = p_member, false)
+      or exists (select 1 from ua_members m, unnest(p_people) x
+                  where m.id = p_member and lower(x) = lower(m.name));
+$fn$;
+
+revoke all on function ua_diary_visible(text[], uuid, uuid) from public, anon, authenticated;
+
 -- New event when p_id is null. Edits send the updated_at the form opened
 -- with; if someone saved since, nothing is written and ok:false comes back.
 create or replace function ua_diary_save(p_member uuid, p_pin text, p_id uuid, p_title text,
@@ -505,24 +519,26 @@ begin
   if length(v_notes) > 2000 then
     raise exception 'Notes are too long (2,000 characters at most).' using errcode = 'P0004';
   end if;
-  select coalesce(array_agg(s.n order by lower(s.n)), '{}'::text[]) into v_people
-    from (select min(trim(x)) as n
-            from unnest(coalesce(p_people, '{}'::text[])) x
-           where trim(x) <> ''
-           group by lower(trim(x))) s;
-  if cardinality(v_people) > 20 or exists (select 1 from unnest(v_people) n where length(n) > 60) then
-    raise exception 'Too many names, or one is too long.' using errcode = 'P0004';
+  select coalesce(array_agg(m.name order by lower(m.name)), '{}'::text[]) into v_people
+    from ua_members m
+   where lower(m.name) in (select lower(trim(x)) from unnest(coalesce(p_people, '{}'::text[])) x);
+  if cardinality(v_people) = 0 then
+    raise exception 'Pick who''s coming.' using errcode = 'P0004';
+  end if;
+  if cardinality(v_people) < (select count(distinct lower(trim(x)))
+                                from unnest(coalesce(p_people, '{}'::text[])) x where trim(x) <> '') then
+    raise exception 'Only family members can be added: an admin adds them from the name button.' using errcode = 'P0004';
   end if;
 
   if p_id is null then
-    insert into ua_diary (title, starts_at, minutes, people, notes, updated_by)
-    values (v_title, p_starts, p_minutes, v_people, v_notes, p_member)
+  insert into ua_diary (title, starts_at, minutes, people, notes, created_by, updated_by)
+  values (v_title, p_starts, p_minutes, v_people, v_notes, p_member, p_member)
     returning id into v_id;
     return jsonb_build_object('ok', true, 'id', v_id);
   end if;
 
   select * into v_row from ua_diary where id = p_id for update;
-  if not found then
+  if not found or not ua_diary_visible(v_row.people, v_row.created_by, p_member) then
     raise exception 'That event has been deleted.' using errcode = 'P0004';
   end if;
   if p_expect is null or v_row.updated_at <> p_expect then
@@ -543,7 +559,7 @@ begin
   if not ua_pin_ok(p_member, p_pin) then
     raise exception 'wrong code' using errcode = 'P0003';
   end if;
-  delete from ua_diary where id = p_id;
+  delete from ua_diary e where e.id = p_id and ua_diary_visible(e.people, e.created_by, p_member);
   if not found then
     raise exception 'That event was already deleted.' using errcode = 'P0004';
   end if;
@@ -560,6 +576,57 @@ $fn$;
 
 revoke all on function ua_ics_text(text) from public, anon, authenticated;
 
+-- Content lines joined with CRLF, nulls dropped, long lines folded.
+create or replace function ua_ics_lines(p_lines text[])
+returns text
+language sql immutable as $fn$
+  select coalesce(string_agg(regexp_replace(x.l, '(.{70})(?=.)', E'\\1\r\n ', 'g'), E'\r\n' order by x.n), '')
+    from unnest(p_lines) with ordinality as x(l, n)
+   where x.l is not null;
+$fn$;
+
+create or replace function ua_ics_vevent(e ua_diary)
+returns text
+language plpgsql stable as $fn$
+declare
+  v_utc  constant text := 'YYYYMMDD"T"HH24MISS"Z"';
+  v_desc text := concat_ws(E'\n\n',
+                   case when cardinality(e.people) > 0 then 'With: ' || array_to_string(e.people, ', ') end,
+                   e.notes);
+begin
+  return ua_ics_lines(array[
+    'BEGIN:VEVENT',
+    'UID:' || e.id::text || '@unwin-admin',
+    'SEQUENCE:' || e.seq::text,
+    'DTSTAMP:' || to_char(e.updated_at at time zone 'UTC', v_utc),
+    'DTSTART:' || to_char(e.starts_at at time zone 'UTC', v_utc),
+    'DTEND:' || to_char((e.starts_at + make_interval(mins => e.minutes)) at time zone 'UTC', v_utc),
+    'SUMMARY:' || ua_ics_text(e.title),
+    case when v_desc <> '' then 'DESCRIPTION:' || ua_ics_text(v_desc) end,
+    'END:VEVENT']);
+end;
+$fn$;
+
+-- p_name set = a subscribed calendar (named, refreshed hourly).
+create or replace function ua_ics_calendar(p_name text, p_body text)
+returns text
+language sql immutable as $fn$
+  select ua_ics_lines(array[
+           'BEGIN:VCALENDAR',
+           'VERSION:2.0',
+           'PRODID:-//Unwin Admin//Diary//EN',
+           'CALSCALE:GREGORIAN',
+           'METHOD:PUBLISH',
+           case when p_name is not null then 'X-WR-CALNAME:' || ua_ics_text(p_name) end,
+           case when p_name is not null then 'REFRESH-INTERVAL;VALUE=DURATION:PT1H' end,
+           case when p_name is not null then 'X-PUBLISHED-TTL:PT1H' end])
+         || E'\r\n' || coalesce(nullif(p_body, '') || E'\r\n', '') || 'END:VCALENDAR' || E'\r\n';
+$fn$;
+
+revoke all on function ua_ics_lines(text[])        from public, anon, authenticated;
+revoke all on function ua_ics_vevent(ua_diary)     from public, anon, authenticated;
+revoke all on function ua_ics_calendar(text, text) from public, anon, authenticated;
+
 -- One event as an .ics file, opened by link with no code: the secret
 -- token is the key. apikey is ignored; it is there so the link's
 -- ?apikey= matches this function if the gateway passes it through.
@@ -567,38 +634,33 @@ create or replace function ua_diary_ics(p_token uuid, apikey text default null)
 returns "text/calendar"
 language plpgsql stable security definer set search_path = public as $fn$
 declare
-  e      ua_diary;
-  v_utc  constant text := 'YYYYMMDD"T"HH24MISS"Z"';
-  v_desc text;
+  e ua_diary;
 begin
   select * into e from ua_diary where ics_token = p_token;
   if not found then
     raise exception 'This event has been deleted.' using errcode = 'P0004';
   end if;
-  v_desc := concat_ws(E'\n\n',
-              case when cardinality(e.people) > 0 then 'With: ' || array_to_string(e.people, ', ') end,
-              e.notes);
-  return (
-    select string_agg(regexp_replace(x.l, '(.{70})(?=.)', E'\\1\r\n ', 'g'), E'\r\n' order by x.n)
-      from unnest(array[
-             'BEGIN:VCALENDAR',
-             'VERSION:2.0',
-             'PRODID:-//Unwin Admin//Diary//EN',
-             'CALSCALE:GREGORIAN',
-             'METHOD:PUBLISH',
-             'BEGIN:VEVENT',
-             'UID:' || e.id::text || '@unwin-admin',
-             'SEQUENCE:' || e.seq::text,
-             'DTSTAMP:' || to_char(e.updated_at at time zone 'UTC', v_utc),
-             'DTSTART:' || to_char(e.starts_at at time zone 'UTC', v_utc),
-             'DTEND:' || to_char((e.starts_at + make_interval(mins => e.minutes)) at time zone 'UTC', v_utc),
-             'SUMMARY:' || ua_ics_text(e.title),
-             case when v_desc <> '' then 'DESCRIPTION:' || ua_ics_text(v_desc) end,
-             'END:VEVENT',
-             'END:VCALENDAR'
-           ]) with ordinality as x(l, n)
-     where x.l is not null
-  ) || E'\r\n';
+  return ua_ics_calendar(null, ua_ics_vevent(e));
+end;
+$fn$;
+
+-- One member's subscribed calendar: every event they're on. The member's
+-- feed_token is the key; apikey as above.
+create or replace function ua_diary_feed(p_token uuid, apikey text default null)
+returns "text/calendar"
+language plpgsql stable security definer set search_path = public as $fn$
+declare
+  v_name text;
+begin
+  select m.name into v_name from ua_members m where m.feed_token = p_token;
+  if v_name is null then
+    raise exception 'This calendar link no longer works.' using errcode = 'P0004';
+  end if;
+  return ua_ics_calendar('Unwin diary',
+           (select string_agg(ua_ics_vevent(e), E'\r\n' order by e.starts_at, e.id)
+              from ua_diary e
+             where e.starts_at > now() - interval '90 days'
+               and exists (select 1 from unnest(e.people) x where lower(x) = lower(v_name))));
 end;
 $fn$;
 
@@ -627,14 +689,15 @@ begin
 end;
 $fn$;
 
+drop function if exists ua_roster(uuid, text);
 create or replace function ua_roster(p_member uuid, p_pin text)
-returns table (name text, pin text, is_admin boolean)
+returns table (name text, pin text, is_admin boolean, feed uuid)
 language plpgsql security definer set search_path = public as $fn$
 begin
   if not ua_pin_ok(p_member, p_pin, true) then
     raise exception 'not an admin' using errcode = 'P0003';
   end if;
-  return query select m.name, m.pin, m.is_admin from ua_members m order by m.name;
+  return query select m.name, m.pin, m.is_admin, m.feed_token from ua_members m order by m.name;
 end;
 $fn$;
 
@@ -656,6 +719,7 @@ revoke all on function ua_roster(uuid, text)                                  fr
 revoke all on function ua_diary_save(uuid, text, uuid, text, timestamptz, int, text[], text, timestamptz) from public, anon, authenticated;
 revoke all on function ua_diary_delete(uuid, text, uuid)                      from public, anon, authenticated;
 revoke all on function ua_diary_ics(uuid, text)                               from public, anon, authenticated;
+revoke all on function ua_diary_feed(uuid, text)                              from public, anon, authenticated;
 
 grant execute on function ua_login(text, text)                                   to anon, authenticated;
 grant execute on function ua_load(uuid, text)                                    to anon, authenticated;
@@ -671,6 +735,7 @@ grant execute on function ua_roster(uuid, text)                                 
 grant execute on function ua_diary_save(uuid, text, uuid, text, timestamptz, int, text[], text, timestamptz) to anon, authenticated;
 grant execute on function ua_diary_delete(uuid, text, uuid)                      to anon, authenticated;
 grant execute on function ua_diary_ics(uuid, text)                               to anon, authenticated;
+grant execute on function ua_diary_feed(uuid, text)                              to anon, authenticated;
 
 notify pgrst, 'reload schema';
 

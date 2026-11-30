@@ -34,9 +34,9 @@ KEYWORDS: rules, invariants, public repo, service key, ua_ prefix, secrets
 - Writes never fail silently: the app shows the error and reloads.
 - Two deliberate exceptions, both for the diary's calendar links (§11
   (Family Diary)): the domain "text/calendar" has no ua_ prefix because
-  PostgREST takes the media type from its name, and ua_diary_ics is the
-  one function anon can call without a code; it needs the event's
-  secret token instead.
+  PostgREST takes the media type from its name, and ua_diary_ics and
+  ua_diary_feed are the only functions anon can call without a code;
+  each needs a secret token instead.
 
 ════════════════════════════════════════════════════════════
 §1  ARCHITECTURE & DEPLOY
@@ -53,7 +53,8 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 §2  DATA MODEL
 KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, ua_diary, schema.sql
 ════════════════════════════════════════════════════════════
-- ua_members: id, name (unique, any case), pin, is_admin.
+- ua_members: id, name (unique, any case), pin, is_admin, feed_token
+  (their calendar subscription's secret, §11 (Family Diary)).
 - ua_games: id (the calendar event's UID, or "manual-<uuid>"), source
   (ics | manual), kickoff (UTC), opponent, venue (H | A from the feed),
   venue_override (H | A, set by hand), competition, title, location,
@@ -65,8 +66,8 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, ua_diary, schema.s
   have | low | out, retired (removed but remembered), updated_by,
   updated_at.
 - ua_diary: id, title, starts_at (UTC), minutes (5 min to 14 days),
-  people (text[], any names), notes, ics_token (the calendar link's
-  secret), seq (bumped on each edit), updated_by, updated_at.
+  people (text[] of member names), notes, ics_token (the event link's
+  secret), seq (bumped on each edit), created_by, updated_by, updated_at.
 - RLS is on for all five with no policies, and grants are revoked from
   anon and authenticated.
 
@@ -84,7 +85,8 @@ KEYWORDS: pin, four-digit code, ua_pin_ok, ua_login, ua_first_admin, ua_create_m
 - ua_first_admin(name) is SQL-editor only, works once while there are no
   members, and generates the code, so no code is ever in a file.
 - Admin only (from the name button in the app): ua_create_member makes a
-  code and shows it once; ua_roster lists everyone's codes.
+  code and shows it once; ua_roster lists everyone's codes and
+  calendar links.
 - Who did what: every ticket and stock write records updated_by, shown
   in the app as "by <name>, <date>".
 
@@ -225,33 +227,45 @@ KEYWORDS: todo, PWA, icons, remove member, history
 - Home-screen install: no manifest, service worker or icons yet.
 - No way to remove a family member or reset a code from the app.
 - No history of past seat or stock changes beyond the latest "by".
-- Diary: a single subscribe (webcal) link for the whole diary would keep
-  phones up to date when an event moves or is deleted; each event's
-  link today adds a one-off copy (§11 (Family Diary)).
+- Diary: no button to reset someone's calendar link if it leaks; use
+  the SQL editor for now (§11 (Family Diary)). No member rename either;
+  if one is added it must also rename them inside ua_diary.people.
 
 ════════════════════════════════════════════════════════════
 §11  FAMILY DIARY
-KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_ics, ua_ics_text, ics_token, text/calendar, apikey, Add to calendar, Share link, draft, londonIso, DURATIONS, attendees
+KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visible, ua_diary_ics, ua_diary_feed, ua_ics_vevent, ua_ics_calendar, ua_ics_lines, ua_ics_text, feed_token, ics_token, webcal, subscribe, text/calendar, apikey, Add to calendar, Share link, Calendar link, draft, londonIso, DURATIONS
 ════════════════════════════════════════════════════════════
 - Family events such as a dinner for the six. Each has a title, a
   London date and start time, a total time (DURATIONS), who's coming
   and notes.
-- Who's coming: tap names to toggle. The list is family members plus
-  anyone named on an earlier event (attendees in ua_load); "Add someone
-  else" takes any name. Names never go in a file (§0 (Global
-  Invariants)), so each person is a member or is typed once.
+- Who's coming: tap names to toggle. Only family members can be picked
+  (ua_diary_save refuses other names) because visibility and the feeds
+  match on member names. Names never go in a file (§0 (Global
+  Invariants)); someone new is added from the name button.
+- Visibility: an event is seen in the app, edited and deleted only by
+  the people on it and whoever added it (ua_diary_visible). Anyone else
+  is told it has been deleted.
 - Times are entered and shown as London time on every phone
   (londonIso), stored as UTC.
-- Add to calendar: the link is
-  /rest/v1/rpc/ua_diary_ics?p_token=<ics_token>&apikey=<anon key>.
-  PostgREST serves it as text/calendar (the return domain) and iPhone
-  Safari offers "Add to Calendar". The function takes an ignored apikey
-  argument so the call matches whether or not the gateway strips it.
-  Share link sends the same URL through the share sheet. Anyone holding
-  a link can read that one event.
-- A link adds a copy. If the event changes later, people re-add it (the
-  same UID and a higher SEQUENCE mark it as the same event). Deleting an
-  event doesn't remove copies already added. See §10 (Open Items).
+- Subscribe: each member has a feed_token. The webcal:// link to
+  ua_diary_feed carries every event that person is on (90 days back
+  onward), so their phone picks up new, moved and deleted events on its
+  own refresh (about hourly, set by the phone). "Subscribe on this
+  phone" in the Diary tab is your own link; admins send the others
+  theirs with "Calendar link" in the account sheet, which is how people
+  who never sign in get theirs. If a link won't open from a message:
+  Settings, Calendar, Accounts, Add Account, Other, Add Subscribed
+  Calendar, and paste it.
+- Add to calendar: one event by its ics_token through ua_diary_ics. It
+  adds a copy that doesn't update; with a subscription as well it shows
+  twice. Share link sends it on; anyone holding an event link can read
+  that one event.
+- Both links are /rest/v1/rpc/<function>?p_token=…&apikey=<anon key>.
+  PostgREST serves them as text/calendar (the return domain); both take
+  an ignored apikey argument so the call matches whether or not the
+  gateway strips it.
+- Reset a leaked calendar link in the SQL editor by setting that
+  member's feed_token to gen_random_uuid(); they then need the new link.
 - Conflicts: saving an edit sends the updated_at the form opened with.
   If someone saved since, nothing is written; the form keeps your
   version and a second Save overwrites theirs.
