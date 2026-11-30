@@ -52,7 +52,7 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 
 ════════════════════════════════════════════════════════════
 §2  DATA MODEL
-KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, ua_diary, schema.sql
+KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, schema.sql
 ════════════════════════════════════════════════════════════
 - ua_members: id, name (unique, any case), pin, is_admin, feed_token
   (their calendar subscription's secret, §11 (Family Diary)).
@@ -61,8 +61,13 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, ua_diary, schema.s
   venue_override (H | A, set by hand), competition, title, location,
   gone (vanished from the feed), seen_at (last sync that saw it).
 - ua_tickets: one row per (game_id, seat) once a seat is touched;
-  status free | assigned | void, holder, updated_by, updated_at. No row
-  means free. Deleting a game deletes its seats.
+  status free | assigned | void, holder, extra, updated_by, updated_at.
+  No row means free (usual seats only; an extra seat always has a row).
+  Deleting a game deletes its seats.
+- ua_extras: one row per batch of extra seats added to a game: game_id,
+  kind DC | GA | AW, n, from_name (who gave them; null = bought),
+  added_by, added_at. ua_tickets.extra points at it.§10  Open Items
+KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 - ua_stock: id, name (unique, any case), category, status
   have | low | out, retired (removed but remembered), updated_by,
   updated_at.
@@ -210,14 +215,26 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
 
 ════════════════════════════════════════════════════════════
 §8  SQL FILES & RUN ORDER
-KEYWORDS: schema.sql, seed-stock.sql, run order, ua_first_admin
+KEYWORDS: schema.sql, seed-stock.sql, run order, ua_first_admin, snippets, SQL change log, frozen baseline
 ════════════════════════════════════════════════════════════
-Run in the Supabase SQL editor, in this order. All are safe to re-run.
+Baseline, frozen 30 Nov 2026 (diary and calendar feeds included): only
+for building a fresh database. Run in the Supabase SQL editor, in this
+order. All are safe to re-run.
 1. schema.sql: tables, the text/calendar domain, lockdown, every
-   function and grant. Re-run it whole after any change to it.
+   function and grant.
 2. seed-stock.sql: the first Oxwich list (skips names that exist).
 3. Once only: select * from ua_first_admin('<your name>'); and keep
    the code it returns. Not saved in a file because it's a one-off.
+
+Since the freeze, changes come as standalone snippets run in the SQL
+editor and are not written back into the files, so the live database is
+ahead of them. Never re-run schema.sql once a snippet has changed
+something it defines: it would put the old version back. The log below
+says what each snippet changed, not the SQL itself, so a fresh build
+from the repo stops at the baseline; export the live database (Supabase
+backups or pg_dump) if a rebuild is ever needed.
+SQL change log (oldest first: date, label, objects):
+- None yet.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -239,7 +256,9 @@ KEYWORDS: bolitho, projects.lua, prefix, unwin-admin, github-personal, ssh, incl
 §10  OPEN ITEMS
 KEYWORDS: todo, PWA, icons, remove member, history
 ════════════════════════════════════════════════════════════
-- Home-screen install: no manifest, service worker or icons yet.
+- Home-screen install: apple-touch-icon.png (180×180, from a photo) sits at
+  the repo root and is linked in the head as both apple-touch-icon and
+  icon. No manifest or service worker yet.
 - No way to remove a family member or reset a code from the app.
 - No history of past seat or stock changes beyond the latest "by".
 - Diary: no button to reset someone's calendar link if it leaks; use

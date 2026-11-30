@@ -109,8 +109,11 @@ objects. The Supabase connector in my sessions is PATHWAY'S project:
 - DDL idempotent (IF NOT EXISTS, CREATE OR REPLACE, DROP POLICY IF EXISTS). More than one
   statement → BEGIN; ... COMMIT;.
 - Destructive statements come with the SELECT showing what they hit, first, separately.
-- New or changed SQL goes in the repo's .sql files as well as to me, so the files stay
-  the record of what was run. Note the run order in HANDOFF.
+- SQL comes to me as standalone snippets to paste into the SQL editor, never as edits to
+  the repo's .sql files: those are a frozen baseline. A changed function comes whole
+  (CREATE OR REPLACE plus its REVOKE/GRANT lines); never "re-run file X".
+- Log every snippet in HANDOFF §8 (SQL Files & Run Order) in the same piece of work: date,
+  label, objects created, changed or dropped.
 
 # Secrets & private data
 - SUPABASE_SERVICE_KEY and ARSENAL_ICS_URL (the personal calendar link) live only in repo
