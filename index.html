@@ -189,6 +189,15 @@ input::-webkit-date-and-time-value{text-align:left}
 .pick button{min-height:var(--tap);padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:var(--card);font-weight:600;transition:background .15s,color .15s}
 .pick button.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc);box-shadow:0 6px 14px -8px var(--acc)}
 
+/* Comments */
+.cmts{border-top:1px solid var(--line);padding:10px 14px 12px 20px;display:grid;gap:8px}
+.ev .cmts{padding:10px 0 0;margin-top:8px}
+.cmt{display:flex;align-items:center;gap:8px}
+.ctext{flex:1;min-width:0;display:grid;font-size:14px;overflow-wrap:anywhere}
+.cby{font-size:12px;color:var(--mute)}
+.cform{display:flex;gap:6px}
+.cform .btn{flex:none}
+
 /* Sheet + toast */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
 .sheet-card{background:var(--bg);width:100%;max-width:520px;max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;
@@ -407,7 +416,7 @@ const state = {
   offline: false, loading: false,
   open: new Set(), showPast: false, addingGame: false, extraFor: null, showPastDia: false, draft: null,
   filter: "all", q: "", editing: null,
-  busy: new Set(), sheet: false, roster: null, newCode: null
+  busy: new Set(), sheet: false, roster: null, newCode: null, cm: {}
 };
 
 const rpc = (fn, args) => SB.rpc(fn, { p_member: state.me.id, p_pin: state.pin, ...args });
@@ -416,7 +425,11 @@ async function load(){
   if(!state.me) return;
   state.loading = true;
   try{
-    const d = await rpc("ua_load", {});
+    const [d, cm] = await Promise.all([
+      rpc("ua_load", {}),
+      rpc("ua_comments", {}).catch(e => { if(e.code === "P0003") throw e; return null; })
+    ]);
+    d.comments = cm || state.data?.comments || [];
     state.data = d; state.offline = false; state.at = new Date().toISOString();
     if(d.me){ state.me = d.me; LS.set(K.me, JSON.stringify(d.me)); }
     LS.set(K.cache, JSON.stringify(d)); LS.set(K.cacheAt, state.at);
@@ -447,7 +460,7 @@ async function write(key, fn, btn){
 
 function signOut(msg){
   [K.me, K.pin, K.cache, K.cacheAt].forEach(k => LS.del(k));
-  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"", draft:null });
+  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"", draft:null, cm:{} });
   render();
   if(msg) toast(msg);
 }
@@ -538,11 +551,13 @@ function gameHtml(g, seats, isPast){
   const names = Object.entries(holders).map(([p, list]) =>
     `<span class="names"><span class="kind">${SEAT_KIND[p]}</span>${list.map(esc).join(", ")}</span>`).join("");
   const open = state.open.has(g.id);
+  const nc = (state.data.comments || []).filter(c => c.game === g.id).length;
   const flags = [
     g.gone && `<span class="flag bad">No longer in Arsenal's calendar</span>`,
     g.source === "manual" && `<span class="flag">Added by hand</span>`,
-    g.override && `<span class="flag">Seat layout set by hand</span>`
-    ].filter(Boolean).join("");
+    g.override && `<span class="flag">Seat layout set by hand</span>`,
+    nc && `<span class="flag">${nc} comment${nc > 1 ? "s" : ""}</span>`
+  ].filter(Boolean).join("");
     const comp = compOf(g.competition), mid = !isWeekend(g.kickoff);
     return `<section class="game c-${comp.k}${g.venue === "A" ? " away" : ""}${isPast ? " past" : ""}">
       <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
@@ -556,7 +571,7 @@ function gameHtml(g, seats, isPast){
       </span>
       <span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>
     </button>
-    ${open ? seatsHtml(g, seats, keys) : ""}
+    ${open ? commentsHtml("game", g.id) + seatsHtml(g, seats, keys) : ""}
   </section>`;
 }
 
@@ -842,6 +857,7 @@ function eventHtml(e, isPast){
         <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
         <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
       </div>
+      ${commentsHtml("event", e.id)}
     </div>
   </section>`;
 }
@@ -894,6 +910,23 @@ function shareEvent(e){
   if(navigator.share){ navigator.share({ title:e.title, text, url }).catch(()=>{}); return; }
   (navigator.clipboard ? navigator.clipboard.writeText(text + " " + url) : Promise.reject())
     .then(() => toast("Link copied."), () => toast("Couldn't copy on this device."));
+}
+
+/* ---------- 4e. Comments ---------- */
+// kind is "game" or "event"; a half-typed comment stays in state.cm.
+function commentsHtml(kind, id){
+  const key = kind + "|" + id;
+  const list = (state.data.comments || []).filter(c => c[kind] === id);
+  return `<div class="cmts">
+    ${list.map(c => `<div class="cmt">
+      <span class="ctext"><span class="cby">${esc(c.by || "Someone")}, ${esc(ago(c.at))}</span>${esc(c.body)}</span>
+      ${c.mine ? `<button class="btn sm ghost" data-act="cm-del" data-id="${esc(c.id)}">Delete</button>` : ""}
+    </div>`).join("")}
+    <form class="cform" data-form="comment" data-kind="${kind}" data-id="${esc(id)}">
+      <input class="cbody" name="body" data-key="${esc(key)}" value="${esc(state.cm[key] || "")}" maxlength="500" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="${kind === "game" ? "Add a comment, e.g. can't go" : "Add a comment"}">
+      <button class="btn sm">Post</button>
+    </form>
+  </div>`;
 }
 
 /* ---------- 5. Events ---------- */
@@ -972,6 +1005,9 @@ document.addEventListener("click", e => {
         write("dia|" + id, async () => { await rpc("ua_diary_delete", { p_id:id }); state.draft = null; }, b);
       break;
     }
+    case "cm-del":
+      if(confirm("Delete your comment?")) write("cm-del|" + id, () => rpc("ua_comment_delete", { p_id:id }), b);
+      break;
 
     case "filter": state.filter = b.dataset.f; render(); break;
     case "share-list": shareList(); break;
@@ -1050,6 +1086,15 @@ document.addEventListener("submit", e => {
       }, btn);
       break;
     }
+    case "comment": {
+      const kind = f.dataset.kind, id = f.dataset.id, key = kind + "|" + id, body = val("body");
+      if(!body) break;
+      write("cm|" + key, async () => {
+        await rpc("ua_comment_add", { p_game:kind === "game" ? id : null, p_event:kind === "event" ? id : null, p_body:body });
+        delete state.cm[key];
+      }, btn);
+      break;
+    }
     case "add": {
       const name = state.q.trim();
       write("add|" + name.toLowerCase(), async () => {
@@ -1089,6 +1134,7 @@ function syncDraft(e){
 }
 document.addEventListener("input", e => {
   syncDraft(e);
+  if(e.target.matches(".cbody")) state.cm[e.target.dataset.key] = e.target.value;
   if(e.target.matches(".holder")){ showSugg(e.target); keepInView(e.target); }
   if(e.target.id === "stockq"){
     state.q = e.target.value; state.editing = null;

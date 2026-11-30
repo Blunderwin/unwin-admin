@@ -18,6 +18,8 @@ SECTION INDEX
 §9   Tooling: bolitho, git, surfaces
 §10  Open Items
 §11  Family Diary
+§12  Look & Feel
+§13  Comments
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -57,7 +59,7 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 
 ════════════════════════════════════════════════════════════
 §2  DATA MODEL
-KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, schema.sql
+KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, ua_comments, schema.sql
 ════════════════════════════════════════════════════════════
 - ua_members: id, name (unique, any case), pin (unique), is_admin, feed_token
   (their calendar subscription's secret, §11 (Family Diary)), rank_dc and
@@ -79,7 +81,11 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
 - ua_diary: id, title, starts_at (UTC), minutes (5 min to 14 days),
   people (text[] of member names), notes, ics_token (the event link's
   secret), seq (bumped on each edit), created_by, updated_by, updated_at.
-- RLS is on for all six with no policies, and grants are revoked from
+- ua_comments: id, game_id or event_id (exactly one; deleting the game
+  or event deletes its comments), body (1–500 characters), member_id,
+  created_at. Not in schema.sql (§8 (SQL Files & Run Order)); see §13
+  (Comments).
+- RLS is on for all seven with no policies, and grants are revoked from
   anon and authenticated.
 
 ════════════════════════════════════════════════════════════
@@ -108,7 +114,7 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, away glow
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, away glow, comment count
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -161,7 +167,8 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, voi
 - The collapsed game card shows the opponent's crest with an H/A badge,
   the opponent, kick-off, then tags for competition and Midweek/Weekend,
   then who's going, one line per seat kind (DC, GA, or Away from
-  SEAT_KIND). Void seats are left out.
+  SEAT_KIND). Void seats are left out. "N comments" shows when a game
+  has any; opening the card shows them above the seats (§13 (Comments)).
 - Competition: compOf matches the stored name against COMPS for a colour
   and a label: Premier League, Champions League, FA Cup, and League Cup
   (labelled "Carabao Cup"; the stored name is unchanged). The colour
@@ -233,11 +240,14 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
 ════════════════════════════════════════════════════════════
 - Sections in the script: 1 config + storage (CONFIG, LS, SB), 2
   constants + utilities, 3 state + data (load, write, signOut, login),
-  4 render (4a tickets, 4b stock, 4c account sheet, 4d diary), 5 events
-  (delegated click/submit/keydown/input on data-act / data-form), 6 boot.
-- ua_load returns everything in one call. The last good copy is stored
-  in localStorage (ua_cache), so the app opens offline with a banner;
-  writes then fail with "No connection".
+  4 render (4a tickets, 4b stock, 4c account sheet, 4d diary, 4e
+  comments), 5 events (delegated click/submit/keydown/input on data-act
+  / data-form), 6 boot.
+- load calls ua_load (everything except comments) and ua_comments (§13
+  (Comments)) side by side and stores the merged result. The last good
+  copy is in localStorage (ua_cache), so the app opens offline with a
+  banner; writes then fail with "No connection". If only ua_comments
+  fails, the previous comments stay on screen.
 - write(key, fn, btn): one in-flight write per key, the button disabled
   meanwhile, then a full reload. Stock status changes update the screen
   first and reload after.
@@ -245,7 +255,8 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
   someone is typing in a field.
 - The name button opens the account sheet: sign out, and for admins the
   family codes and "add someone".
-- Signing out clears the stored code and the cached data.
+- Signing out clears the stored code, the cached data and any
+  half-typed comments.
 - Tabs: Tickets, Oxwich, Diary. Labels are kept short so all three fit
   across an iPhone; the last tab used is remembered on the device.
 - iPhone sizing: every button, tab, chip and field is at least 44px
@@ -284,6 +295,10 @@ SQL change log (oldest first: date, label, objects):
   then dropped ua_login(text, text).
 - 30 Nov 2026, seat name order: added ua_members.rank_dc and rank_ga;
   replaced ua_load (adds seat_order); set the six members' ranks.
+- 30 Nov 2026, comments: created table ua_comments (RLS on, grants
+  revoked) with indexes ua_comments_game and ua_comments_event; created
+  ua_comments, ua_comment_add and ua_comment_delete with their grants.
+  ua_load unchanged.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -317,8 +332,7 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
   editor; a new member needs ranks set there to move up the list.
 
 ════════════════════════════════════════════════════════════
-§11  Family Diary
-§12  Look & Feel
+§11  FAMILY DIARY
 KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visible, ua_diary_ics, ua_diary_feed, ua_ics_vevent, ua_ics_calendar, ua_ics_lines, ua_ics_text, feed_token, ics_token, webcal, subscribe, text/calendar, apikey, Add to calendar, Share link, Calendar link, draft, londonIso, DURATIONS, date tile, dtile
 ════════════════════════════════════════════════════════════
 - Family events such as a dinner for the six. Each has a title, a
@@ -364,7 +378,8 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
 - The list shows events from 45 days back; ones that have ended go under
   "recent events".
 - Each event card has a date tile on the left (weekday, day, month, in
-  London time).
+  London time). Comments sit under the buttons, in the text column
+  beside the tile (§13 (Comments)).
 
 ════════════════════════════════════════════════════════════
 §12  LOOK & FEEL
@@ -387,3 +402,21 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --disp, Barlow Con
   (§4 (Arsenal Tickets)), plum on diary events, amber or red on stock
   lines marked Low or Out.
 - Gold (--gold, --glow) is kept for away games and the Midweek dot.
+
+════════════════════════════════════════════════════════════
+§13  COMMENTS
+KEYWORDS: comments, ua_comments, ua_comment_add, ua_comment_delete, commentsHtml, cm-del, state.cm, cmts, can't go, game card, diary event
+════════════════════════════════════════════════════════════
+- Short notes on a game or a diary event ("can't go", "running late"),
+  oldest first, each with who wrote it and when. Anyone signed in can
+  post; only the writer can delete. No editing: delete and post again.
+- Games: every member sees every game's comments. The collapsed card
+  shows a count; opening it shows them above the seats.
+- Diary: comments follow the event's visibility (ua_diary_visible), so
+  only the people on it and whoever added it see or post them. They are
+  not in the calendar links (§11 (Family Diary)).
+- Loaded by ua_comments, a separate call alongside ua_load, so the live
+  ua_load (ahead of schema.sql) did not have to be rewritten. Same
+  45-day window as the lists.
+- A half-typed comment lives in state.cm, so a failed post, the refresh
+  or a tab switch keeps it. write's per-key guard stops a double post.
