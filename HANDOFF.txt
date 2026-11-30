@@ -45,9 +45,11 @@ KEYWORDS: rules, invariants, public repo, service key, ua_ prefix, secrets
 KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 ════════════════════════════════════════════════════════════
 - index.html is the whole app: no framework, no build, no dependencies.
-  GitHub Pages serves main as-is; deploy = push to main. The one outside
-  request besides Supabase is opponent crest images from ESPN's logo
-  CDN (§4 (Arsenal Tickets)); if it's down, initials show instead.
+  GitHub Pages serves main as-is; deploy = push to main. The outside
+  requests besides Supabase are opponent crest images from ESPN's logo
+  CDN (§4 (Arsenal Tickets)), where initials show if it's down, and the
+  display font from Google Fonts (§12 (Look & Feel)), where the system
+  font shows if it's down.
 - Supabase project iyojwrkfqcxpwdoigmuz (shared, see §0). The page talks
   to PostgREST RPCs directly through SB.rpc.
 - One GitHub Action, sync-arsenal.yml, runs scripts/sync-arsenal.mjs
@@ -106,7 +108,7 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, away glow
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -147,10 +149,27 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, voi
   seat at once. The same name may hold more than one seat in a game.
   Before ua_load sends seat_order (old cache), the family shows
   alphabetically.
+- iPhone keyboard: the name box and the More… "From" box have
+  autocorrect and spellcheck off, so names aren't "corrected". The empty
+  name box reads "Who's going?" rather than "Name", so Safari doesn't
+  offer contact AutoFill. iOS keeps the page full height under the
+  keyboard, so keepInView scrolls just enough to show the box and its
+  suggestions above it (when the keyboard opens, when focus moves
+  between boxes, while typing), never under the header. The box does
+  not save when you tap away from it: that would race Void and Clear on
+  the same seat.
 - The collapsed game card shows the opponent's crest with an H/A badge,
-  the opponent, kick-off and competition on their own lines, then who's
-  going, one line per seat kind (DC, GA, or Away from SEAT_KIND). Void
-  seats are left out.
+  the opponent, kick-off, then tags for competition and Midweek/Weekend,
+  then who's going, one line per seat kind (DC, GA, or Away from
+  SEAT_KIND). Void seats are left out.
+- Competition: compOf matches the stored name against COMPS for a colour
+  and a label: Premier League, Champions League, FA Cup, and League Cup
+  (labelled "Carabao Cup"; the stored name is unchanged). The colour
+  paints the card's left rail and its tag. Anything else (Europa,
+  Community Shield, friendlies) is grey and keeps its own name.
+- Away games (by the venue in use, override included) get a gold glow
+  and a gold A badge. Weekend means Saturday or Sunday in London
+  (isWeekend); every other day is tagged Midweek.
 - Crests: CRESTS in index.html maps an ESPN team id to the names that
   team goes by, squashed by crestKey (accents, FC/AFC and punctuation
   dropped), so feed names and hand-typed ones ("Spurs", "Man Utd") both
@@ -298,8 +317,9 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
   editor; a new member needs ranks set there to move up the list.
 
 ════════════════════════════════════════════════════════════
-§11  FAMILY DIARY
-KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visible, ua_diary_ics, ua_diary_feed, ua_ics_vevent, ua_ics_calendar, ua_ics_lines, ua_ics_text, feed_token, ics_token, webcal, subscribe, text/calendar, apikey, Add to calendar, Share link, Calendar link, draft, londonIso, DURATIONS
+§11  Family Diary
+§12  Look & Feel
+KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visible, ua_diary_ics, ua_diary_feed, ua_ics_vevent, ua_ics_calendar, ua_ics_lines, ua_ics_text, feed_token, ics_token, webcal, subscribe, text/calendar, apikey, Add to calendar, Share link, Calendar link, draft, londonIso, DURATIONS, date tile, dtile
 ════════════════════════════════════════════════════════════
 - Family events such as a dinner for the six. Each has a title, a
   London date and start time, a total time (DURATIONS), who's coming
@@ -343,3 +363,27 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
   switches redraw it without losing what's typed.
 - The list shows events from 45 days back; ones that have ended go under
   "recent events".
+- Each event card has a date tile on the left (weekday, day, month, in
+  London time).
+
+════════════════════════════════════════════════════════════
+§12  LOOK & FEEL
+KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --disp, Barlow Condensed, Google Fonts, --gold, --glow, --c-pl, --c-ucl, --c-fa, --c-lc, rail, shadow, tabs, pill
+════════════════════════════════════════════════════════════
+- All colour comes from tokens on :root, redefined for dark mode. Each
+  tab sets --acc (Tickets red, Oxwich sea, Diary plum). --on-acc is the
+  text on an --acc fill: white in light mode, near-black in dark mode,
+  where the fills are paler.
+- Type: the body is the system font. Headings, tabs, tags, seat labels
+  and opponent names use Barlow Condensed (--disp) from Google Fonts,
+  loaded without blocking the page (media="print" swapped on load), so
+  poor signal at a ground never holds up the first paint. Offline, the
+  system font shows instead.
+- Surfaces: cards and lists are rounded panels with a hairline ring and
+  a soft shadow (--line, --shadow), not hard borders. The page has a
+  faint crosshatch and an --acc tint at the top. The header is
+  translucent with an --acc line under it; the tabs are a pill switch.
+- Rails: a 4px left rail carries meaning: competition on game cards
+  (§4 (Arsenal Tickets)), plum on diary events, amber or red on stock
+  lines marked Low or Out.
+- Gold (--gold, --glow) is kept for away games and the Midweek dot.
