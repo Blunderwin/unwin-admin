@@ -59,6 +59,17 @@ create table if not exists ua_tickets (
   check (status <> 'assigned' or holder is not null)
 );
 
+create table if not exists ua_extras (
+  id        uuid primary key default gen_random_uuid(),
+  game_id   text not null references ua_games(id) on delete cascade,
+  kind      text not null check (kind in ('DC','GA','AW')),
+  n         int not null check (n between 1 and 10),
+  from_name text,
+  added_by  uuid references ua_members(id) on delete set null,
+  added_at  timestamptz not null default now()
+);
+alter table ua_tickets add column if not exists extra uuid references ua_extras(id) on delete cascade;
+
 create table if not exists ua_stock (
   id         uuid primary key default gen_random_uuid(),
   name       text not null,
@@ -106,7 +117,8 @@ alter table ua_games   enable row level security;
 alter table ua_tickets enable row level security;
 alter table ua_stock   enable row level security;
 alter table ua_diary   enable row level security;
-revoke all on ua_members, ua_games, ua_tickets, ua_stock, ua_diary from anon, authenticated;
+alter table ua_extras  enable row level security;
+revoke all on ua_members, ua_games, ua_tickets, ua_stock, ua_diary, ua_extras from anon, authenticated;
 
 
 -- ---------- Seat layout ----------
@@ -220,16 +232,27 @@ begin
                'seat', t.seat,
                'status', t.status,
                'holder', t.holder,
+               'extra', t.extra is not null,
+               'from', x.from_name,
                'by', m.name,
                'at', t.updated_at
              ))
         from ua_tickets t
         join ua_games g on g.id = t.game_id
+        left join ua_extras x on x.id = t.extra
         left join ua_members m on m.id = t.updated_by
        where g.kickoff > now() - interval '45 days'), '[]'::jsonb),
     'holders', coalesce((
       select jsonb_agg(h.holder order by h.holder)
         from (select distinct t.holder from ua_tickets t where t.holder is not null) h), '[]'::jsonb),
+    'gifts', coalesce((
+      select jsonb_agg(jsonb_build_object('from', s.from_name, 'kind', s.kind, 'n', s.n) order by s.last desc)
+        from (select min(x.from_name) as from_name, x.kind, x.n, max(x.added_at) as last
+                from ua_extras x
+               where x.from_name is not null
+               group by lower(x.from_name), x.kind, x.n
+               order by max(x.added_at) desc
+               limit 8) s), '[]'::jsonb),
     'stock', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', s.id,
@@ -288,7 +311,8 @@ begin
   if not found then
     raise exception 'That game no longer exists.' using errcode = 'P0004';
   end if;
-  if not (p_seat = any(ua_seats(coalesce(v_game.venue_override, v_game.venue)))) then
+  if not (p_seat = any(ua_seats(coalesce(v_game.venue_override, v_game.venue)))
+          or exists (select 1 from ua_tickets where game_id = p_game and seat = p_seat and extra is not null)) then
     raise exception 'That seat isn''t part of this game.' using errcode = 'P0004';
   end if;
   if p_status is null or p_status not in ('free','assigned','void') then
@@ -388,8 +412,78 @@ begin
   if exists (select 1 from ua_tickets where game_id = p_game and status <> 'free') then
     raise exception 'Clear this game''s seats first.' using errcode = 'P0004';
   end if;
+  if exists (select 1 from ua_tickets where game_id = p_game and extra is not null) then
+    raise exception 'Remove the extra seats first.' using errcode = 'P0004';
+  end if;
   delete from ua_tickets where game_id = p_game;
   update ua_games set venue_override = p_venue where id = p_game;
+end;
+$fn$;
+
+-- Extra seats for one game, bought or given (p_from). Numbered on from
+-- the highest seat of that kind, so the usual layout never moves.
+create or replace function ua_add_seats(p_member uuid, p_pin text, p_game text, p_kind text,
+                                        p_count int, p_from text)
+returns void
+language plpgsql security definer set search_path = public as $fn$
+declare
+  v_game  ua_games;
+  v_venue text;
+  v_from  text := nullif(trim(coalesce(p_from, '')), '');
+  v_next  int;
+  v_id    uuid;
+begin
+  if not ua_pin_ok(p_member, p_pin) then
+    raise exception 'wrong code' using errcode = 'P0003';
+  end if;
+  select * into v_game from ua_games where id = p_game for update;
+  if not found then
+    raise exception 'That game no longer exists.' using errcode = 'P0004';
+  end if;
+  v_venue := coalesce(v_game.venue_override, v_game.venue);
+  if p_kind is null or not ((v_venue = 'H' and p_kind in ('DC','GA')) or (v_venue = 'A' and p_kind = 'AW')) then
+    raise exception 'Those seats don''t go with this game.' using errcode = 'P0004';
+  end if;
+  if p_count is null or p_count < 1 or p_count > 10 then
+    raise exception 'Between 1 and 10 seats at a time.' using errcode = 'P0004';
+  end if;
+  if length(v_from) > 40 then
+    raise exception 'That name is too long.' using errcode = 'P0004';
+  end if;
+  if (select count(*) from ua_tickets where game_id = p_game and extra is not null) + p_count > 20 then
+    raise exception 'That''s more than 20 extra seats for one game.' using errcode = 'P0004';
+  end if;
+
+  select coalesce(max(substr(s.seat, 3)::int), 0) + 1 into v_next
+    from (select unnest(ua_seats(v_venue)) as seat
+          union all
+          select t.seat from ua_tickets t where t.game_id = p_game) s
+   where left(s.seat, 2) = p_kind and substr(s.seat, 3) ~ '^[0-9]+$';
+
+  insert into ua_extras (game_id, kind, n, from_name, added_by)
+  values (p_game, p_kind, p_count, v_from, p_member)
+  returning id into v_id;
+
+  insert into ua_tickets (game_id, seat, status, holder, extra, updated_by, updated_at)
+  select p_game, p_kind || (v_next + i), 'free', null, v_id, p_member, now()
+    from generate_series(0, p_count - 1) as i;
+end;
+$fn$;
+
+-- Only an extra seat, and only while it's free.
+create or replace function ua_remove_seat(p_member uuid, p_pin text, p_game text, p_seat text)
+returns void
+language plpgsql security definer set search_path = public as $fn$
+begin
+  if not ua_pin_ok(p_member, p_pin) then
+    raise exception 'wrong code' using errcode = 'P0003';
+  end if;
+  perform 1 from ua_games where id = p_game for update;
+  delete from ua_tickets
+   where game_id = p_game and seat = p_seat and extra is not null and status = 'free';
+  if not found then
+    raise exception 'Only a free extra seat can be removed. Clear it first.' using errcode = 'P0004';
+  end if;
 end;
 $fn$;
 
@@ -711,6 +805,8 @@ revoke all on function ua_set_seat(uuid, text, text, text, text, text, timestamp
 revoke all on function ua_add_game(uuid, text, timestamptz, text, text, text) from public, anon, authenticated;
 revoke all on function ua_delete_game(uuid, text, text)                       from public, anon, authenticated;
 revoke all on function ua_set_venue(uuid, text, text, text)                   from public, anon, authenticated;
+revoke all on function ua_add_seats(uuid, text, text, text, int, text)        from public, anon, authenticated;
+revoke all on function ua_remove_seat(uuid, text, text, text)                 from public, anon, authenticated;
 revoke all on function ua_stock_add(uuid, text, text, text, text)             from public, anon, authenticated;
 revoke all on function ua_stock_set(uuid, text, uuid, text)                   from public, anon, authenticated;
 revoke all on function ua_stock_edit(uuid, text, uuid, text, text, boolean)   from public, anon, authenticated;
@@ -727,6 +823,8 @@ grant execute on function ua_set_seat(uuid, text, text, text, text, text, timest
 grant execute on function ua_add_game(uuid, text, timestamptz, text, text, text) to anon, authenticated;
 grant execute on function ua_delete_game(uuid, text, text)                       to anon, authenticated;
 grant execute on function ua_set_venue(uuid, text, text, text)                   to anon, authenticated;
+grant execute on function ua_add_seats(uuid, text, text, text, int, text)        to anon, authenticated;
+grant execute on function ua_remove_seat(uuid, text, text, text)                 to anon, authenticated;
 grant execute on function ua_stock_add(uuid, text, text, text, text)             to anon, authenticated;
 grant execute on function ua_stock_set(uuid, text, uuid, text)                   to anon, authenticated;
 grant execute on function ua_stock_edit(uuid, text, uuid, text, text, boolean)   to anon, authenticated;

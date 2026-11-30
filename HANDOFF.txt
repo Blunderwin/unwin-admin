@@ -17,6 +17,7 @@ SECTION INDEX
 §8   SQL Files & Run Order
 §9   Tooling: bolitho, git, surfaces
 §10  Open Items
+§11  Family Diary
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -68,7 +69,7 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, ua_diary, schema.s
 - ua_diary: id, title, starts_at (UTC), minutes (5 min to 14 days),
   people (text[] of member names), notes, ics_token (the event link's
   secret), seq (bumped on each edit), created_by, updated_by, updated_at.
-- RLS is on for all five with no policies, and grants are revoked from
+- RLS is on for all six with no policies, and grants are revoked from
   anon and authenticated.
 
 ════════════════════════════════════════════════════════════
@@ -92,11 +93,22 @@ KEYWORDS: pin, four-digit code, ua_pin_ok, ua_login, ua_first_admin, ua_create_m
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy
 ════════════════════════════════════════════════════════════
-- Seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
+- Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
   change both together.
+- Extra seats: each game's "Extra" row adds seats on top of the usual
+  ones (+ DC, + GA at home; + Away away). VENUE_KINDS mirrors the check
+  in ua_add_seats. They number on from the highest seat of that kind
+  (DC3, GA5, AW5…) and behave as ordinary seats. "More…" adds several
+  at once and records who gave them. Remove (ua_remove_seat) works only
+  on a free extra seat.
+- Gift shortcuts: every named batch stays in ua_extras, and ua_load
+  returns the eight most recent distinct (name, kind, count) as gifts.
+  Each is a one-tap button, "<name> ×2", on games whose venue takes that
+  kind; the kind joins the label only when one name has given more than
+  one kind. Names live in the database only (§0 (Global Invariants)).
 - Each seat is free, assigned (needs a name) or void (not being used;
   the name is kept as a record). Unvoid goes back to assigned if there's
   a name, otherwise free. Clear always goes to free.
@@ -106,12 +118,16 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, assign, void, ua_set_
   queued by locking the game row.
 - Venue override: ua_set_venue fixes a wrong home/away (or picks a
   layout for a neutral ground). Refused while any seat is assigned or
-  void, so a ticket can't vanish.
+  void, or the game has extra seats, so a ticket can't vanish.
 - Manual games: "+ Add game" (ua_add_game) for anything the calendar
   lacks. ua_delete_game deletes only manual games or ones marked gone.
 - The list shows games from 45 days back; games more than 3 hours past
   kick-off move under "recent games".
-- Name suggestions come from family members plus every past holder.
+- Name suggestions: tapping or typing in a seat's name box lists up to
+  eight names (family members plus every past holder), best fuzzy match
+  first via score, the same trigram matching as the stock search.
+  Tapping one assigns the seat at once. The same name may hold more
+  than one seat in a game.
 - The collapsed game card shows who's going, one line per seat kind
   (DC, GA, or Away from SEAT_KIND). Void seats are left out.
 
@@ -220,8 +236,7 @@ KEYWORDS: bolitho, projects.lua, prefix, unwin-admin, github-personal, ssh, incl
   editor (SQL), browser console on the Pages site (RPCs with a code).
 
 ════════════════════════════════════════════════════════════
-§10  Open Items
-§11  Family Diary
+§10  OPEN ITEMS
 KEYWORDS: todo, PWA, icons, remove member, history
 ════════════════════════════════════════════════════════════
 - Home-screen install: no manifest, service worker or icons yet.

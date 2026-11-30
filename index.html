@@ -100,6 +100,8 @@
   .acts{display:flex;gap:6px;flex-wrap:wrap}
   .meta{grid-column:2/-1;font-size:12px;color:var(--mute)}
   .gtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:10px}
+  .hold{display:grid;gap:6px;min-width:0}
+  .sugg{display:flex;flex-wrap:wrap;gap:6px}
   @media (max-width:520px){
     .seat{grid-template-columns:52px 1fr}
     .seat .acts{grid-column:2}
@@ -215,6 +217,14 @@ const SB = {
 const SEATS = { H:["DC1","DC2","GA1","GA2","GA3","GA4"], A:["AW1","AW2","AW3","AW4"] };
 const SEAT_KIND = { DC:"DC", GA:"GA", AW:"Away" };
 const seatName = k => SEAT_KIND[k.slice(0,2)] + " " + k.slice(2);
+// Which extra seats a game can take; mirrors the check in ua_add_seats().
+const VENUE_KINDS = { H:["DC","GA"], A:["AW"] };
+const kindRank = k => Object.keys(SEAT_KIND).indexOf(k.slice(0,2));
+function seatKeys(g, seats){
+  const keys = new Set(SEATS[g.venue] || []);
+  for(const k in seats) if(seats[k].extra) keys.add(k);
+  return [...keys].sort((a,b) => kindRank(a) - kindRank(b) || a.slice(2) - b.slice(2));
+}
 
 const CATEGORIES = ["Soft drinks","Beer & wine","Tea & coffee","Breakfast","Tins & jars","Pasta, rice & grains",
   "Oils & sauces","Herbs & spices","Snacks & treats","Fridge & freezer","Cleaning","Paper & household",
@@ -302,7 +312,7 @@ const state = {
   data: LS.json(K.cache, null), at: LS.get(K.cacheAt),
   tab: ["oxwich","diary"].includes(LS.get(K.tab)) ? LS.get(K.tab) : "tickets",
   offline: false, loading: false,
-  open: new Set(), showPast: false, addingGame: false, showPastDia: false, draft: null,
+  open: new Set(), showPast: false, addingGame: false, extraFor: null, showPastDia: false, draft: null,
   filter: "all", q: "", editing: null,
   busy: new Set(), sheet: false, roster: null, newCode: null
 };
@@ -413,8 +423,6 @@ function ticketsHtml(){
     h += `<button class="linkbtn" data-act="past">${state.showPast ? "Hide" : "Show"} recent games (${past.length})</button>`;
     if(state.showPast) h += past.map(g => gameHtml(g, seats[g.id] || {}, true)).join("");
   }
-  const names = [...new Set([...(d.members || []), ...(d.holders || [])])].sort();
-  h += `<datalist id="holders">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
   return h;
 }
 
@@ -429,7 +437,7 @@ function addGameHtml(){
 }
 
 function gameHtml(g, seats, isPast){
-  const keys = SEATS[g.venue] || [];
+  const keys = seatKeys(g, seats);
   const count = s => keys.filter(k => (seats[k]?.status || "free") === s).length;
   const going = count("assigned"), voided = count("void"), free = count("free");
   const tally = [going && `${going} going`, voided && `${voided} void`, free && `${free} free`].filter(Boolean).join(" · ");
@@ -462,24 +470,37 @@ function seatsHtml(g, seats, keys){
   const gid = esc(g.id);
   const rows = keys.map(k => {
     const t = seats[k], st = t?.status || "free";
-    const verb = { free:"Cleared", assigned:"Assigned", void:"Voided" }[st];
-    const meta = t && t.by ? `${verb} by ${esc(t.by)}, ${esc(fmtShort(t.at))}` : "";
+    const verb = t?.extra && st === "free" ? "Added" : { free:"Cleared", assigned:"Assigned", void:"Voided" }[st];
+    const meta = [t?.extra && (t.from ? "From " + esc(t.from) : "Extra seat"),
+                  t && t.by && `${verb} by ${esc(t.by)}, ${esc(fmtShort(t.at))}`].filter(Boolean).join(" · ");
     const ds = `data-game="${gid}" data-seat="${k}"`;
     return `<div class="seat st-${st}">
       <span class="lbl">${seatName(k)}</span>
-      <input class="holder" ${ds} value="${esc(t?.holder || "")}" placeholder="${st === "void" ? "Void" : "Name"}" list="holders" autocomplete="off" enterkeyhint="done" maxlength="60">
+      <span class="hold"><input class="holder" ${ds} value="${esc(t?.holder || "")}" placeholder="${st === "void" ? "Void" : "Name"}" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="60"></span>
       <span class="acts">
         <button class="btn sm" data-act="seat-save" ${ds}>Save</button>
         ${st === "void"
           ? `<button class="btn sm" data-act="seat-restore" ${ds}>Unvoid</button>`
           : `<button class="btn sm ghost" data-act="seat-void" ${ds}>Void</button>`}
         ${st !== "free" ? `<button class="btn sm ghost" data-act="seat-clear" ${ds}>Clear</button>` : ""}
+        ${t?.extra && st === "free" ? `<button class="btn sm danger" data-act="seat-remove" ${ds}>Remove</button>` : ""}
       </span>
       ${meta ? `<span class="meta">${meta}</span>` : ""}
     </div>`;
   }).join("");
+  const kinds = VENUE_KINDS[g.venue] || [];
+  const gifts = (state.data.gifts || []).filter(x => kinds.includes(x.kind));
+  const giftLabel = x => esc(x.from) + " ×" + x.n
+    + (gifts.some(y => y.kind !== x.kind && y.from.toLowerCase() === x.from.toLowerCase()) ? " " + SEAT_KIND[x.kind] : "");
   const canDelete = g.source === "manual" || g.gone;
   return `<div class="seats">${rows}
+    <div class="gtools">
+      <span class="mute small">Extra:</span>
+      ${kinds.map(k => `<button class="btn sm" data-act="extra" data-id="${gid}" data-kind="${k}" data-n="1">+ ${SEAT_KIND[k]}</button>`).join("")}
+      ${gifts.map(x => `<button class="btn sm" data-act="extra" data-id="${gid}" data-kind="${x.kind}" data-n="${x.n}" data-from="${esc(x.from)}">${giftLabel(x)}</button>`).join("")}
+      <button class="btn sm ghost" data-act="extra-form" data-id="${gid}">${state.extraFor === g.id ? "Cancel" : "More…"}</button>
+    </div>
+    ${state.extraFor === g.id ? extraFormHtml(g, kinds) : ""}
     <div class="gtools">
       <span class="mute small">Seats:</span>
       <button class="btn sm${g.venue === "H" ? " on" : ""}" data-act="venue" data-id="${gid}" data-v="H">Home</button>
@@ -488,6 +509,17 @@ function seatsHtml(g, seats, keys){
       ${canDelete ? `<button class="btn sm danger" data-act="del-game" data-id="${gid}">Delete game</button>` : ""}
     </div>
   </div>`;
+}
+
+function extraFormHtml(g, kinds){
+  return `<form class="form" data-form="extras" data-id="${esc(g.id)}">
+    <div class="row2">
+      <label>Seats <select name="kind">${kinds.map(k => `<option value="${k}">${SEAT_KIND[k]}</option>`).join("")}</select></label>
+      <label>How many <select name="n">${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join("")}</select></label>
+    </div>
+    <label>From <input name="from" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Who gave them (blank if bought)"></label>
+    <button class="btn primary">Add seats</button>
+  </form>`;
 }
 
 function seatWrite(gameId, seat, status, btn){
@@ -501,6 +533,22 @@ function seatWrite(gameId, seat, status, btn){
     const r = await rpc("ua_set_seat", { p_game:gameId, p_seat:seat, p_status:status, p_holder:holder || null, p_expect:t ? t.at : null });
     if(r && r.ok === false) toast("Someone else changed this seat just now. Here's the latest.");
   }, btn);
+}
+
+// Names under a seat's box: family plus every past holder, best fuzzy
+// match first (score, as in the stock search).
+function showSugg(inp){
+  const q = inp.value.trim(), d = state.data || {};
+  const pool = uniqNames([...(d.members || []), ...(d.holders || [])]);
+  const list = (q
+    ? pool.map(n => ({ n, s:score(q, n) })).filter(x => x.s >= 0.3 && x.n.toLowerCase() !== q.toLowerCase())
+        .sort((a,b) => b.s - a.s || a.n.localeCompare(b.n)).map(x => x.n)
+    : pool).slice(0, 8);
+  let box = inp.parentElement.querySelector(".sugg");
+  if(!list.length){ box?.remove(); return; }
+  if(!box){ box = document.createElement("div"); box.className = "sugg"; inp.after(box); }
+  const ds = `data-game="${esc(inp.dataset.game)}" data-seat="${esc(inp.dataset.seat)}"`;
+  box.innerHTML = list.map(n => `<button type="button" class="btn sm" data-act="pick-holder" ${ds} data-name="${esc(n)}">${esc(n)}</button>`).join("");
 }
 
 /* ---------- 4b. Oxwich stock ---------- */
@@ -764,6 +812,19 @@ document.addEventListener("click", e => {
     case "seat-void":    seatWrite(b.dataset.game, b.dataset.seat, "void", b); break;
     case "seat-restore": seatWrite(b.dataset.game, b.dataset.seat, "restore", b); break;
     case "seat-clear":   seatWrite(b.dataset.game, b.dataset.seat, "free", b); break;
+    case "seat-remove":
+      write(b.dataset.game + "|" + b.dataset.seat, () => rpc("ua_remove_seat", { p_game:b.dataset.game, p_seat:b.dataset.seat }), b);
+      break;
+    case "pick-holder": {
+      const inp = $(`.holder[data-game="${CSS.escape(b.dataset.game)}"][data-seat="${b.dataset.seat}"]`);
+      if(inp) inp.value = b.dataset.name;
+      seatWrite(b.dataset.game, b.dataset.seat, "assigned", b);
+      break;
+    }
+    case "extra":
+      write("extra|" + id, () => rpc("ua_add_seats", { p_game:id, p_kind:b.dataset.kind, p_count:+b.dataset.n, p_from:b.dataset.from || null }), b);
+      break;
+    case "extra-form": state.extraFor = state.extraFor === id ? null : id; render(); break;
     case "venue": {
       const g = state.data.games.find(x => x.id === id);
       const v = b.dataset.v || null;
@@ -852,6 +913,14 @@ document.addEventListener("submit", e => {
       }, btn);
       break;
     }
+    case "extras": {
+      const id = f.dataset.id;
+      write("extra|" + id, async () => {
+        await rpc("ua_add_seats", { p_game:id, p_kind:val("kind"), p_count:+val("n"), p_from:val("from") || null });
+        state.extraFor = null;
+      }, btn);
+      break;
+    }
     case "diary": {
       const d = state.draft;
       if(!d) break;
@@ -911,12 +980,21 @@ function syncDraft(e){
 }
 document.addEventListener("input", e => {
   syncDraft(e);
+  if(e.target.matches(".holder")) showSugg(e.target);
   if(e.target.id === "stockq"){
     state.q = e.target.value; state.editing = null;
     $("#stocklist").innerHTML = stockListHtml();
   }
 });
 document.addEventListener("change", syncDraft);
+document.addEventListener("focusin", e => { if(e.target.matches(".holder")) showSugg(e.target); });
+// A tap on a suggestion mustn't take focus from the box; the list goes
+// once the box has lost focus and the tap has landed.
+document.addEventListener("mousedown", e => { if(e.target.closest(".sugg")) e.preventDefault(); });
+document.addEventListener("focusout", e => {
+  const inp = e.target;
+  if(inp.matches(".holder")) setTimeout(() => { if(document.activeElement !== inp) inp.parentElement?.querySelector(".sugg")?.remove(); }, 300);
+});
 
 document.addEventListener("visibilitychange", () => { if(!document.hidden && state.me) load(); });
 setInterval(() => { if(state.me && !document.hidden && !typing()) load(); }, 5 * 60 * 1000);
