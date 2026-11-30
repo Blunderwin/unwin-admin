@@ -32,6 +32,11 @@ KEYWORDS: rules, invariants, public repo, service key, ua_ prefix, secrets
 - SUPABASE_SERVICE_KEY and ARSENAL_ICS_URL live only in repo secrets and
   are used only by the GitHub Action (§5).
 - Writes never fail silently: the app shows the error and reloads.
+- Two deliberate exceptions, both for the diary's calendar links (§11
+  (Family Diary)): the domain "text/calendar" has no ua_ prefix because
+  PostgREST takes the media type from its name, and ua_diary_ics is the
+  one function anon can call without a code; it needs the event's
+  secret token instead.
 
 ════════════════════════════════════════════════════════════
 §1  ARCHITECTURE & DEPLOY
@@ -46,7 +51,7 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 
 ════════════════════════════════════════════════════════════
 §2  DATA MODEL
-KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, schema.sql
+KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, ua_diary, schema.sql
 ════════════════════════════════════════════════════════════
 - ua_members: id, name (unique, any case), pin, is_admin.
 - ua_games: id (the calendar event's UID, or "manual-<uuid>"), source
@@ -59,7 +64,10 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_stock, schema.sql
 - ua_stock: id, name (unique, any case), category, status
   have | low | out, retired (removed but remembered), updated_by,
   updated_at.
-- RLS is on for all four with no policies, and grants are revoked from
+- ua_diary: id, title, starts_at (UTC), minutes (5 min to 14 days),
+  people (text[], any names), notes, ics_token (the calendar link's
+  secret), seq (bumped on each edit), updated_by, updated_at.
+- RLS is on for all five with no policies, and grants are revoked from
   anon and authenticated.
 
 ════════════════════════════════════════════════════════════
@@ -82,7 +90,7 @@ KEYWORDS: pin, four-digit code, ua_pin_ok, ua_login, ua_first_admin, ua_create_m
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card
 ════════════════════════════════════════════════════════════
 - Seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -102,6 +110,8 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, assign, void, ua_set_seat, p_exp
 - The list shows games from 45 days back; games more than 3 hours past
   kick-off move under "recent games".
 - Name suggestions come from family members plus every past holder.
+- The collapsed game card shows who's going, one line per seat kind
+  (DC, GA, or Away from SEAT_KIND). Void seats are left out.
 
 ════════════════════════════════════════════════════════════
 §5  FIXTURE FEED (ECAL CALENDAR SYNC)
@@ -155,11 +165,11 @@ KEYWORDS: stock, Oxwich, have, low, out, to buy, share list, trigram, score, ret
 
 ════════════════════════════════════════════════════════════
 §7  APP STRUCTURE (index.html)
-KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load, sheet, toast
+KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load, sheet, toast, iPhone, --tap, safe area, dvh
 ════════════════════════════════════════════════════════════
 - Sections in the script: 1 config + storage (CONFIG, LS, SB), 2
   constants + utilities, 3 state + data (load, write, signOut, login),
-  4 render (4a tickets, 4b stock, 4c account sheet), 5 events
+  4 render (4a tickets, 4b stock, 4c account sheet, 4d diary), 5 events
   (delegated click/submit/keydown/input on data-act / data-form), 6 boot.
 - ua_load returns everything in one call. The last good copy is stored
   in localStorage (ua_cache), so the app opens offline with a banner;
@@ -172,13 +182,21 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
 - The name button opens the account sheet: sign out, and for admins the
   family codes and "add someone".
 - Signing out clears the stored code and the cached data.
+- Tabs: Tickets, Oxwich, Diary. Labels are kept short so all three fit
+  across an iPhone; the last tab used is remembered on the device.
+- iPhone sizing: every button, tab, chip and field is at least 44px
+  tall (--tap); fields use 16px text so iOS doesn't zoom; the page pads
+  for the notch in landscape; date/time fields are restyled so empty
+  ones don't collapse; the sheet uses dvh; buttons have
+  touch-action: manipulation, so a double tap doesn't zoom.
 
 ════════════════════════════════════════════════════════════
 §8  SQL FILES & RUN ORDER
 KEYWORDS: schema.sql, seed-stock.sql, run order, ua_first_admin
 ════════════════════════════════════════════════════════════
 Run in the Supabase SQL editor, in this order. All are safe to re-run.
-1. schema.sql: tables, lockdown, every function and grant.
+1. schema.sql: tables, the text/calendar domain, lockdown, every
+   function and grant. Re-run it whole after any change to it.
 2. seed-stock.sql: the first Oxwich list (skips names that exist).
 3. Once only: select * from ua_first_admin('<your name>'); and keep
    the code it returns. Not saved in a file because it's a one-off.
@@ -200,9 +218,44 @@ KEYWORDS: bolitho, projects.lua, prefix, unwin-admin, github-personal, ssh, incl
   editor (SQL), browser console on the Pages site (RPCs with a code).
 
 ════════════════════════════════════════════════════════════
-§10  OPEN ITEMS
+§10  Open Items
+§11  Family Diary
 KEYWORDS: todo, PWA, icons, remove member, history
 ════════════════════════════════════════════════════════════
 - Home-screen install: no manifest, service worker or icons yet.
 - No way to remove a family member or reset a code from the app.
 - No history of past seat or stock changes beyond the latest "by".
+- Diary: a single subscribe (webcal) link for the whole diary would keep
+  phones up to date when an event moves or is deleted; each event's
+  link today adds a one-off copy (§11 (Family Diary)).
+
+════════════════════════════════════════════════════════════
+§11  FAMILY DIARY
+KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_ics, ua_ics_text, ics_token, text/calendar, apikey, Add to calendar, Share link, draft, londonIso, DURATIONS, attendees
+════════════════════════════════════════════════════════════
+- Family events such as a dinner for the six. Each has a title, a
+  London date and start time, a total time (DURATIONS), who's coming
+  and notes.
+- Who's coming: tap names to toggle. The list is family members plus
+  anyone named on an earlier event (attendees in ua_load); "Add someone
+  else" takes any name. Names never go in a file (§0 (Global
+  Invariants)), so each person is a member or is typed once.
+- Times are entered and shown as London time on every phone
+  (londonIso), stored as UTC.
+- Add to calendar: the link is
+  /rest/v1/rpc/ua_diary_ics?p_token=<ics_token>&apikey=<anon key>.
+  PostgREST serves it as text/calendar (the return domain) and iPhone
+  Safari offers "Add to Calendar". The function takes an ignored apikey
+  argument so the call matches whether or not the gateway strips it.
+  Share link sends the same URL through the share sheet. Anyone holding
+  a link can read that one event.
+- A link adds a copy. If the event changes later, people re-add it (the
+  same UID and a higher SEQUENCE mark it as the same event). Deleting an
+  event doesn't remove copies already added. See §10 (Open Items).
+- Conflicts: saving an edit sends the updated_at the form opened with.
+  If someone saved since, nothing is written; the form keeps your
+  version and a second Save overwrites theirs.
+- The open form lives in state.draft, so the 5-minute refresh and tab
+  switches redraw it without losing what's typed.
+- The list shows events from 45 days back; ones that have ended go under
+  "recent events".

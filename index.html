@@ -15,15 +15,18 @@
     --bg:#f6f5f2; --card:#ffffff; --ink:#1c1d1f; --mute:#6b6f76; --rule:#e4e2dd;
     --red:#c8102e; --sea:#1f6f8b; --acc:var(--red);
     --ok:#2f7d4f; --warn:#b7791f; --bad:#b3261e; --void:#8a8f98;
-    --r:10px;
+    --plum:#6a4c93;
+    --r:10px; --tap:44px;
   }
   @media (prefers-color-scheme: dark){
     :root{
       --bg:#111214; --card:#1a1b1e; --ink:#ececec; --mute:#9aa0a8; --rule:#2c2e33;
       --red:#e0485c; --sea:#4fa3c0; --ok:#5fb27f; --warn:#d9a13a; --bad:#e0645a; --void:#7d828a;
+      --plum:#b39ddb;
     }
   }
   body.t-oxwich{ --acc:var(--sea); }
+  body.t-diary{ --acc:var(--plum); }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0}
   body{
@@ -32,17 +35,17 @@
     -webkit-text-size-adjust:100%;
     padding-bottom:calc(32px + env(safe-area-inset-bottom));
   }
-  button,input,select{font:inherit;color:inherit}
-  button{cursor:pointer}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button,a{cursor:pointer;touch-action:manipulation}
   [hidden]{display:none !important}
-  .wrap{max-width:720px;margin:0 auto;padding:0 16px}
+  .wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 
   .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);padding-top:env(safe-area-inset-top)}
   .toprow{display:flex;align-items:center;gap:12px;height:50px}
   .toprow h1{font-size:17px;margin:0;flex:1}
-  .chip{border:1px solid var(--rule);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px}
+  .chip{border:1px solid var(--rule);background:var(--card);border-radius:999px;min-height:var(--tap);padding:0 14px;font-size:14px}
   .tabs{display:flex;gap:4px;padding:0 0 8px}
-  .tabs button{flex:1;border:0;background:transparent;padding:8px;border-radius:8px;color:var(--mute);font-weight:600}
+  .tabs button{flex:1;border:0;background:transparent;min-height:var(--tap);padding:0 8px;border-radius:8px;color:var(--mute);font-weight:600}
   .tabs button.on{background:var(--card);color:var(--acc);box-shadow:0 0 0 1px var(--rule)}
 
   .banner{margin:12px 0 0;padding:8px 12px;border-radius:8px;font-size:13px;
@@ -51,23 +54,27 @@
   .small{font-size:12.5px} .mute{color:var(--mute)} .mono{font-family:ui-monospace,Menlo,monospace}
   .empty{color:var(--mute);text-align:center;padding:28px 0}
 
-  .btn{border:1px solid var(--rule);background:var(--card);border-radius:8px;padding:8px 12px;font-weight:600}
-  .btn.sm{padding:5px 10px;font-size:13px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);
+       border:1px solid var(--rule);background:var(--card);border-radius:8px;padding:8px 14px;font-weight:600;color:inherit;text-decoration:none}
+  .btn.sm{padding:6px 12px;font-size:14px}
   .btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
   .btn.ghost{background:transparent}
   .btn.danger{color:var(--bad)}
   .btn.on{border-color:var(--acc);color:var(--acc)}
   .btn.wide{width:100%;margin-top:18px}
   .btn:disabled{opacity:.5}
-  .linkbtn{border:0;background:none;color:var(--acc);padding:10px 0;font-weight:600}
+  .linkbtn{border:0;background:none;color:var(--acc);min-height:var(--tap);padding:10px 0;font-weight:600}
 
   .card{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:14px}
   .form{display:grid;gap:10px;margin:10px 0}
   .form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
   .form h2{margin:0;font-size:18px}
   .login{margin-top:40px}
-  input,select{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-width:0;width:100%;font-size:16px}
-  input:focus,select:focus{outline:2px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:0}
+  input,select,textarea{background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;min-width:0;width:100%;min-height:var(--tap);font-size:16px}
+  input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:0}
+  textarea{resize:vertical;min-height:96px;line-height:1.4}
+  input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block}
+  input::-webkit-date-and-time-value{text-align:left}
 
   /* Tickets */
   .game{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);margin:8px 0;overflow:hidden}
@@ -78,6 +85,8 @@
   .gmain{flex:1;min-width:0;display:grid}
   .opp{font-weight:650}
   .sub{font-size:13px;color:var(--mute)}
+  .names{display:flex;gap:8px;font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+  .names .kind{flex:none;min-width:3.4em;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--acc);padding-top:1px}
   .flag{font-size:12px;color:var(--mute)}
   .flag.bad{color:var(--bad)}
   .tally{flex:none;max-width:40%;text-align:right;font-size:12.5px;color:var(--mute)}
@@ -100,7 +109,7 @@
   .search{margin-top:14px}
   .search input{padding:10px 12px}
   .seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--card);flex:none}
-  .seg button{border:0;background:none;padding:6px 10px;font-size:13px;font-weight:600;color:var(--mute)}
+  .seg button{border:0;background:none;min-height:var(--tap);padding:0 12px;font-size:14px;font-weight:600;color:var(--mute)}
   .seg button+button{border-left:1px solid var(--rule)}
   .seg button.on{color:#fff;background:var(--acc)}
   .seg button.on.have{background:var(--ok)}
@@ -117,9 +126,20 @@
   .item.retired .iname{color:var(--mute)}
   .item.editing{display:grid;gap:8px;padding:12px 14px}
 
+  /* Diary */
+  .ev .evbody{display:grid;gap:2px;padding:12px 14px}
+  .notes{margin:6px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .flabel{font-size:13px;color:var(--mute)}
+  .pick{display:flex;flex-wrap:wrap;gap:8px}
+  .pick button{min-height:var(--tap);padding:0 16px;border-radius:999px;border:1px solid var(--rule);background:var(--card);font-weight:600}
+  .pick button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .addname{display:flex;gap:8px}
+  .addname input{flex:1}
+
   /* Sheet + toast */
   .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
-  .sheet-card{background:var(--bg);width:100%;max-width:520px;max-height:85vh;overflow:auto;border-radius:14px 14px 0 0;
+  .sheet-card{background:var(--bg);width:100%;max-width:520px;max-height:85vh;max-height:85dvh;overflow:auto;overscroll-behavior:contain;border-radius:14px 14px 0 0;
               padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
   #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;
          background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;
@@ -135,8 +155,9 @@
   </div>
   <div class="wrap">
     <nav id="tabs" class="tabs" hidden>
-      <button data-act="tab" data-tab="tickets">Arsenal tickets</button>
-      <button data-act="tab" data-tab="oxwich">Oxwich stock</button>
+        <button data-act="tab" data-tab="tickets">Tickets</button>
+        <button data-act="tab" data-tab="oxwich">Oxwich</button>
+        <button data-act="tab" data-tab="diary">Diary</button>
     </nav>
   </div>
 </header>
@@ -194,7 +215,8 @@ const SB = {
 /* ---------- 2. Constants + utilities ---------- */
 // Mirrors ua_seats() in schema.sql.
 const SEATS = { H:["DC1","DC2","GA1","GA2","GA3","GA4"], A:["AW1","AW2","AW3","AW4"] };
-const seatName = k => ({ DC:"DC", GA:"GA", AW:"Away" })[k.slice(0,2)] + " " + k.slice(2);
+const SEAT_KIND = { DC:"DC", GA:"GA", AW:"Away" };
+const seatName = k => SEAT_KIND[k.slice(0,2)] + " " + k.slice(2);
 
 const CATEGORIES = ["Soft drinks","Beer & wine","Tea & coffee","Breakfast","Tins & jars","Pasta, rice & grains",
   "Oils & sauces","Herbs & spices","Snacks & treats","Fridge & freezer","Cleaning","Paper & household",
@@ -215,6 +237,27 @@ function ago(iso){
   if(m < 48*60) return Math.round(m/60) + " h ago";
   return fmtShort(iso);
 }
+const fmtTime = iso => new Intl.DateTimeFormat("en-GB",{ timeZone:TZ, hour:"2-digit", minute:"2-digit" }).format(new Date(iso));
+function dur(m){
+  if(m % 1440 === 0) return m/1440 + (m === 1440 ? " day" : " days");
+  const h = Math.floor(m/60), r = m % 60;
+  return h ? h + "h" + (r ? " " + r + "m" : "") : r + " min";
+}
+// London wall-clock parts for an instant; wall is that wall time read as UTC.
+function londonParts(ms){
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB",{ timeZone:TZ, hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return { date:`${p.year}-${p.month}-${p.day}`, time:`${p.hour}:${p.minute}`, wall:Date.UTC(+p.year, p.month-1, +p.day, +p.hour, +p.minute) };
+}
+// A London date + time, typed on a phone in any time zone, as a UTC instant.
+function londonIso(date, time){
+  const wall = Date.parse(date + "T" + time + ":00Z");
+  if(isNaN(wall)) return null;
+  let t = wall - (londonParts(wall).wall - wall);
+  t = wall - (londonParts(t).wall - t);
+  return new Date(t).toISOString();
+}
+const icsUrl = token => `${CONFIG.url}/rest/v1/rpc/ua_diary_ics?p_token=${encodeURIComponent(token)}&apikey=${CONFIG.anonKey}`;
 
 let toastTimer;
 function toast(msg){
@@ -227,7 +270,7 @@ function friendly(e){
   if(!e.status) return "No connection: nothing was saved.";
   return "Couldn't save: " + e.message;
 }
-const typing = () => { const a = document.activeElement; return !!a && a.matches("input,select") && !!a.closest("#view,#sheet"); };
+const typing = () => { const a = document.activeElement; return !!a && a.matches("input,select,textarea") && !!a.closest("#view,#sheet"); };
 
 // Trigram similarity, the same idea as Postgres pg_trgm: each word is
 // padded and cut into three-letter pieces, and the score is the share
@@ -257,9 +300,9 @@ function score(q, name){
 const state = {
   me: LS.json(K.me, null), pin: LS.get(K.pin) || "",
   data: LS.json(K.cache, null), at: LS.get(K.cacheAt),
-  tab: LS.get(K.tab) === "oxwich" ? "oxwich" : "tickets",
+  tab: ["oxwich","diary"].includes(LS.get(K.tab)) ? LS.get(K.tab) : "tickets",
   offline: false, loading: false,
-  open: new Set(), showPast: false, addingGame: false,
+  open: new Set(), showPast: false, addingGame: false, showPastDia: false, draft: null,
   filter: "all", q: "", editing: null,
   busy: new Set(), sheet: false, roster: null, newCode: null
 };
@@ -301,7 +344,7 @@ async function write(key, fn, btn){
 
 function signOut(msg){
   [K.me, K.pin, K.cache, K.cacheAt].forEach(k => LS.del(k));
-  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"" });
+  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"", draft:null });
   render();
   if(msg) toast(msg);
 }
@@ -331,7 +374,7 @@ function render(){
   if(!state.me){ v.innerHTML = loginHtml(); renderSheet(); return; }
   const body = !state.data
     ? `<p class="empty">${state.offline ? "Can't reach the database and nothing's saved on this device yet." : "Loading…"}</p>`
-    : (state.tab === "tickets" ? ticketsHtml() : stockHtml());
+    : (state.tab === "tickets" ? ticketsHtml() : state.tab === "diary" ? diaryHtml() : stockHtml());
   v.innerHTML = bannerHtml() + body;
   renderSheet();
 }
@@ -390,6 +433,10 @@ function gameHtml(g, seats, isPast){
   const count = s => keys.filter(k => (seats[k]?.status || "free") === s).length;
   const going = count("assigned"), voided = count("void"), free = count("free");
   const tally = [going && `${going} going`, voided && `${voided} void`, free && `${free} free`].filter(Boolean).join(" · ");
+  const holders = {};
+  for(const k of keys) if(seats[k]?.status === "assigned") (holders[k.slice(0,2)] ||= []).push(seats[k].holder);
+  const names = Object.entries(holders).map(([p, list]) =>
+    `<span class="names"><span class="kind">${SEAT_KIND[p]}</span>${list.map(esc).join(", ")}</span>`).join("");
   const open = state.open.has(g.id);
   const flags = [
     g.gone && `<span class="flag bad">No longer in Arsenal's calendar</span>`,
@@ -402,6 +449,7 @@ function gameHtml(g, seats, isPast){
       <span class="gmain">
         <span class="opp">${esc(g.opponent)}</span>
         <span class="sub">${esc(fmtKick(g.kickoff))}${g.competition ? " · " + esc(g.competition) : ""}</span>
+        ${names}
         ${flags}
       </span>
       <span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>
@@ -581,6 +629,118 @@ async function loadRoster(){
   renderSheet();
 }
 
+/* ---------- 4d. Diary ---------- */
+const DURATIONS = [30,60,90,120,150,180,210,240,300,360,480,600,720,1440,2880,4320];
+const findEvent = id => (state.data?.diary || []).find(e => e.id === id);
+const endOf = e => new Date(new Date(e.starts).getTime() + e.minutes * 60000).toISOString();
+
+function uniqNames(list){
+  const m = new Map();
+  for(const n of list){ const t = String(n || "").trim(); if(t && !m.has(t.toLowerCase())) m.set(t.toLowerCase(), t); }
+  return [...m.values()].sort((a,b) => a.localeCompare(b));
+}
+
+function newDraft(e){
+  if(e){
+    const p = londonParts(new Date(e.starts).getTime());
+    return { id:e.id, expect:e.at, title:e.title, date:p.date, time:p.time, minutes:String(e.minutes),
+             people:[...(e.people || [])], notes:e.notes || "", newperson:"" };
+  }
+  return { id:null, expect:null, title:"", date:londonParts(Date.now()).date, time:"19:00", minutes:"120",
+           people:[state.me.name], notes:"", newperson:"" };
+}
+
+function diaryHtml(){
+  const all = state.data.diary || [], now = Date.now();
+  const live = e => new Date(endOf(e)).getTime() > now;
+  const up = all.filter(live), past = all.filter(e => !live(e)).reverse();
+  let h = `<div class="bar">
+      <span class="mute small">Family events. “Add to calendar” puts one on your phone.</span>
+      ${state.draft ? "" : `<button class="btn sm" data-act="dia-new">+ New event</button>`}
+    </div>`;
+  if(state.draft) h += diaryFormHtml();
+  h += up.length ? up.map(e => eventHtml(e, false)).join("") : `<p class="empty">Nothing coming up.</p>`;
+  if(past.length){
+    h += `<button class="linkbtn" data-act="dia-past">${state.showPastDia ? "Hide" : "Show"} recent events (${past.length})</button>`;
+    if(state.showPastDia) h += past.map(e => eventHtml(e, true)).join("");
+  }
+  return h;
+}
+
+function eventHtml(e, isPast){
+  const end = endOf(e);
+  const sameDay = londonParts(new Date(e.starts).getTime()).date === londonParts(new Date(end).getTime()).date;
+  const people = e.people || [];
+  return `<section class="game ev${isPast ? " past" : ""}">
+    <div class="evbody">
+      <span class="opp">${esc(e.title)}</span>
+      <span class="sub">${esc(fmtKick(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
+      ${people.length ? `<span class="names">${people.map(esc).join(", ")}</span>` : ""}
+      ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
+      ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
+      <div class="gtools">
+        ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
+        <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
+        <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+function diaryFormHtml(){
+  const f = state.draft, d = state.data;
+  const names = uniqNames([...(d.members || []), ...(d.attendees || []), ...f.people]);
+  const chosen = new Set(f.people.map(n => n.toLowerCase()));
+  const mins = DURATIONS.includes(+f.minutes) ? DURATIONS : [...DURATIONS, +f.minutes].sort((a,b) => a - b);
+  return `<form id="diaform" class="card form" data-form="diary">
+    <h2>${f.id ? "Edit event" : "New event"}</h2>
+    <label>What <input name="title" value="${esc(f.title)}" maxlength="80" required autocomplete="off" autocapitalize="sentences" placeholder="e.g. Dinner for six"></label>
+    <div class="row2">
+      <label>Date <input type="date" name="date" value="${esc(f.date)}" required></label>
+      <label>Starts <input type="time" name="time" value="${esc(f.time)}" step="300" required></label>
+    </div>
+    <label>Total time <select name="minutes">${mins.map(m => `<option value="${m}"${+f.minutes === m ? " selected" : ""}>${dur(m)}</option>`).join("")}</select></label>
+    <div class="flabel">Who's coming</div>
+    <div class="pick">${names.map(n => {
+      const on = chosen.has(n.toLowerCase());
+      return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act="dia-person" data-name="${esc(n)}">${esc(n)}</button>`;
+    }).join("")}</div>
+    <div class="addname">
+      <input name="newperson" value="${esc(f.newperson || "")}" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Add someone else" enterkeyhint="done">
+      <button type="button" class="btn" data-act="dia-add-person">Add</button>
+    </div>
+    <label>Notes <textarea name="notes" rows="4" maxlength="2000" placeholder="Where, who's booking, what to bring…">${esc(f.notes)}</textarea></label>
+    <span class="acts">
+      <button class="btn primary">${f.id ? "Save changes" : "Add event"}</button>
+      <button type="button" class="btn ghost" data-act="dia-cancel">Cancel</button>
+      ${f.id ? `<button type="button" class="btn danger" data-act="dia-del" data-id="${esc(f.id)}">Delete</button>` : ""}
+    </span>
+  </form>`;
+}
+
+function redrawForm(){
+  const fm = $("#diaform");
+  if(fm) fm.outerHTML = diaryFormHtml();
+}
+
+function addPerson(){
+  const f = state.draft, inp = $("#diaform [name=newperson]");
+  const n = (inp ? inp.value : "").trim();
+  if(!f || !n) return;
+  if(!f.people.some(p => p.toLowerCase() === n.toLowerCase())) f.people.push(n);
+  f.newperson = "";
+  redrawForm();
+}
+
+function shareEvent(e){
+  if(!e) return;
+  const url = icsUrl(e.token);
+  const text = `${e.title}, ${fmtKick(e.starts)}. Tap to add it to your calendar:`;
+  if(navigator.share){ navigator.share({ title:e.title, text, url }).catch(()=>{}); return; }
+  (navigator.clipboard ? navigator.clipboard.writeText(text + " " + url) : Promise.reject())
+    .then(() => toast("Link copied."), () => toast("Couldn't copy on this device."));
+}
+
 /* ---------- 5. Events ---------- */
 const findItem = id => (state.data?.stock || []).find(i => i.id === id);
 
@@ -617,6 +777,31 @@ document.addEventListener("click", e => {
       const g = state.data.games.find(x => x.id === id);
       if(g && confirm(`Delete ${g.opponent} (${fmtKick(g.kickoff)})? Its seats go with it.`))
         write("del|" + id, () => rpc("ua_delete_game", { p_game:id }), b);
+      break;
+    }
+
+    case "dia-new": state.draft = newDraft(null); render(); window.scrollTo(0,0); break;
+    case "dia-edit": {
+      const ev = findEvent(id);
+      if(ev){ state.draft = newDraft(ev); render(); window.scrollTo(0,0); }
+      break;
+    }
+    case "dia-cancel": state.draft = null; render(); break;
+    case "dia-past": state.showPastDia = !state.showPastDia; render(); break;
+    case "dia-person": {
+      const f = state.draft, n = b.dataset.name;
+      if(!f) break;
+      const i = f.people.findIndex(p => p.toLowerCase() === n.toLowerCase());
+      if(i < 0) f.people.push(n); else f.people.splice(i, 1);
+      redrawForm();
+      break;
+    }
+    case "dia-add-person": addPerson(); break;
+    case "dia-share": shareEvent(findEvent(id)); break;
+    case "dia-del": {
+      const ev = findEvent(id);
+      if(ev && confirm(`Delete “${ev.title}” (${fmtKick(ev.starts)})? Copies already added to phones stay there.`))
+        write("dia|" + id, async () => { await rpc("ua_diary_delete", { p_id:id }); state.draft = null; }, b);
       break;
     }
 
@@ -669,6 +854,25 @@ document.addEventListener("submit", e => {
       }, btn);
       break;
     }
+    case "diary": {
+      const d = state.draft;
+      if(!d) break;
+      Object.assign(d, { title:val("title"), date:val("date"), time:val("time").slice(0,5), minutes:val("minutes"), notes:val("notes") });
+      const starts = londonIso(d.date, d.time);
+      if(!starts){ toast("Pick a date and a start time."); break; }
+      const ev = d.id ? findEvent(d.id) : null;
+      write("dia|" + (d.id || "new"), async () => {
+        const r = await rpc("ua_diary_save", { p_id:d.id, p_title:d.title, p_starts:starts, p_minutes:+d.minutes,
+          p_people:d.people, p_notes:d.notes || null, p_expect:d.retake ? (ev ? ev.at : null) : d.expect });
+        if(r && r.ok === false){
+          d.retake = true;
+          toast("Someone else changed this event just now. Your version is still here: save again to keep it.");
+          return;
+        }
+        if(state.draft === d) state.draft = null;
+      }, btn);
+      break;
+    }
     case "add": {
       const name = state.q.trim();
       write("add|" + name.toLowerCase(), async () => {
@@ -697,18 +901,28 @@ document.addEventListener("submit", e => {
 });
 
 document.addEventListener("keydown", e => {
+  if(e.key === "Enter" && e.target.matches("#diaform [name=newperson]")){
+    e.preventDefault();
+    addPerson();
+    return;
+  }
   if(e.key === "Enter" && e.target.matches(".holder")){
     e.preventDefault();
     seatWrite(e.target.dataset.game, e.target.dataset.seat, "assigned");
   }
 });
 
+function syncDraft(e){
+  if(state.draft && e.target.closest("#diaform") && e.target.name in state.draft) state.draft[e.target.name] = e.target.value;
+}
 document.addEventListener("input", e => {
+  syncDraft(e);
   if(e.target.id === "stockq"){
     state.q = e.target.value; state.editing = null;
     $("#stocklist").innerHTML = stockListHtml();
   }
 });
+document.addEventListener("change", syncDraft);
 
 document.addEventListener("visibilitychange", () => { if(!document.hidden && state.me) load(); });
 setInterval(() => { if(state.me && !document.hidden && !typing()) load(); }, 5 * 60 * 1000);
