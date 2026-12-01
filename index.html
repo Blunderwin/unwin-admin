@@ -114,6 +114,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .game.past{opacity:.7}
 .game.past:focus-within{opacity:1}
 .gtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);min-height:168px}
+.gtop.solo{grid-template-columns:minmax(0,1fr);min-height:0}
 .gleft{display:grid;align-content:start;min-width:0}
 .gquick{display:flex;align-items:center;gap:8px;padding:0 16px 16px 81px}
 .going{font-size:13px;font-weight:700;color:var(--ok)}
@@ -170,13 +171,14 @@ input::-webkit-date-and-time-value{text-align:left}
 .peek .nbody{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .nby{font-size:11px;color:var(--mute)}
 .note .btn{justify-self:start;margin-left:-12px}
-.nnone{font-size:12.5px;font-style:italic;color:var(--mute)}
 .more{font-size:12px;font-weight:700;color:var(--acc)}
 @media (max-width:520px){
   .seat{grid-template-columns:52px 1fr}
   .seat .acts{grid-column:2}
   .gtop{grid-template-columns:minmax(0,1fr) minmax(0,42%)}
   .ghead{flex-direction:column;gap:10px;padding-right:12px}
+  .solo .ghead{flex-direction:row;gap:14px}
+  .solo .gquick{padding-left:73px}
   .crest{width:40px;height:40px}
   .logo img{width:28px;height:28px}
   .gquick{padding-left:19px}
@@ -209,15 +211,14 @@ input::-webkit-date-and-time-value{text-align:left}
 
 /* Diary */
 .ev{--comp:var(--plum)}
+.ev.stay{--comp:var(--sea)}
 .ev.prov{border-style:dashed;border-color:var(--line2)}
-.ev .evmain{display:flex;gap:14px;min-width:0;padding:16px 12px 16px 19px}
-.ev .evbody{flex:1;min-width:0;display:grid;gap:3px}
+.ev .gtop{min-height:0}
+.evmore{display:grid;gap:6px;border-top:1px solid var(--line);padding:12px 16px 14px 19px}
+.evmore .notes{margin:0}
 .tag.prov{background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn)}
-@media (max-width:520px){
-  .ev .evmain{flex-direction:column;gap:10px}
-}
 .dtile{flex:none;width:52px;display:grid;justify-items:center;align-content:start;gap:3px;padding:8px 0 9px;border-radius:var(--r-sm);
-       background:color-mix(in srgb,var(--plum) 10%,var(--card));color:var(--plum);font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.08em;text-transform:uppercase}
+       background:color-mix(in srgb,var(--comp) 10%,var(--card));color:var(--comp);font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.08em;text-transform:uppercase}
 .dtile b{font:700 26px/1 var(--disp);color:var(--ink);letter-spacing:0}
 .notes{margin:6px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -472,9 +473,10 @@ async function load(){
   state.loading = true;
   try{
     const side = fn => rpc(fn, {}).catch(e => { if(e.code === "P0003") throw e; return null; });
-    const [d, cm, pv] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional")]);
+    const [d, cm, pv, st] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays")]);
     d.comments = cm || state.data?.comments || [];
     d.provisional = pv || state.data?.provisional || [];
+    d.stays = st || state.data?.stays || [];
     state.data = d; state.offline = false; state.at = new Date().toISOString();
     if(d.me){ state.me = d.me; LS.set(K.me, JSON.stringify(d.me)); }
     LS.set(K.cache, JSON.stringify(d)); LS.set(K.cacheAt, state.at);
@@ -601,9 +603,9 @@ function gameHtml(g, seats, isPast){
     g.source === "manual" && `<span class="flag">Added by hand</span>`,
     g.override && `<span class="flag">Seat layout set by hand</span>`
   ].filter(Boolean).join("");
-  const comp = compOf(g.competition), mid = !isWeekend(g.kickoff);
+  const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open);
   return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${isPast ? " past" : ""}">
-    <div class="gtop">
+    <div class="gtop${notes ? "" : " solo"}">
       <div class="gleft">
         <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
           <span class="crest">${crestHtml(g.opponent)}<span class="ha ${g.venue}">${g.venue}</span></span>
@@ -618,7 +620,7 @@ function gameHtml(g, seats, isPast){
         </button>
         ${isPast ? "" : goingHtml(g, seats, keys)}
       </div>
-      ${notesHtml("game", g.id, !open)}
+      ${notes}
     </div>
     ${open ? `<div class="cmts">${noteFormHtml("game", g.id)}</div>` + seatsHtml(g, seats, keys) : ""}
   </section>`;
@@ -867,6 +869,31 @@ const DURATIONS = [30,60,90,120,150,180,210,240,300,360,480,600,720,1440,2880,43
 const findEvent = id => (state.data?.diary || []).find(e => e.id === id);
 const endOf = e => new Date(new Date(e.starts).getTime() + e.minutes * 60000).toISOString();
 
+// House stays: whole London days. Mirrors the check in ua_stay_save().
+const PLACES = ["Oxwich", "Virginia Water"];
+const findStay = id => (state.data?.stays || []).find(s => s.id === id);
+const addDays = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const fmtDay = date => new Intl.DateTimeFormat("en-GB",{ timeZone:"UTC", weekday:"short", day:"numeric", month:"short" }).format(new Date(date + "T00:00:00Z"));
+function stayDays(s){
+  const first = londonParts(new Date(s.starts).getTime()).date, n = Math.round(s.minutes / 1440);
+  return { first, last:addDays(first, n - 1), n };
+}
+const stayTitle = s => s.title === s.place ? s.place : s.place + ": " + s.title;
+const stayWhen = s => { const d = stayDays(s); return fmtDay(d.first) + (d.n > 1 ? " – " + fmtDay(d.last) : ""); };
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+function newStay(s){
+  if(s){
+    const d = stayDays(s), st = s.staying || [];
+    return { kind:"stay", id:s.id, expect:s.at, place:s.place, title:s.title === s.place ? "" : s.title,
+             first:d.first, last:d.last, staying:[...st], also:(s.people || []).filter(n => !st.some(x => sameName(x, n))),
+             notes:s.notes || "" };
+  }
+  const today = londonParts(Date.now()).date;
+  return { kind:"stay", id:null, expect:null, place:PLACES[0], title:"", first:today, last:addDays(today, 2),
+           staying:[state.me.name], also:[], notes:"" };
+}
+
 function uniqNames(list){
   const m = new Map();
   for(const n of list){ const t = String(n || "").trim(); if(t && !m.has(t.toLowerCase())) m.set(t.toLowerCase(), t); }
@@ -886,20 +913,23 @@ function newDraft(e){
 }
 
 function diaryHtml(){
-  const all = state.data.diary || [], now = Date.now();
+  const stays = state.data.stays || [], sid = new Set(stays.map(s => s.id)), now = Date.now();
+  const all = [...(state.data.diary || []).filter(e => !sid.has(e.id)), ...stays.map(s => ({ ...s, stay:true }))]
+    .sort((a,b) => new Date(a.starts) - new Date(b.starts));
   const live = e => new Date(endOf(e)).getTime() > now;
   const up = all.filter(live), past = all.filter(e => !live(e)).reverse();
+  const card = (e, isPast) => e.stay ? stayHtml(e, isPast) : eventHtml(e, isPast);
   const feed = state.data.feed;
   let h = `<div class="bar">
       ${feed ? `<a class="btn sm" href="${esc(feedUrl(feed, "webcal"))}">Subscribe on this phone</a>` : `<span></span>`}
-      ${state.draft ? "" : `<button class="btn sm" data-act="dia-new">+ New event</button>`}
+      ${state.draft ? "" : `<span class="acts"><button class="btn sm" data-act="stay-new">+ House stay</button><button class="btn sm" data-act="dia-new">+ New event</button></span>`}
     </div>
-    <p class="mute small">Subscribing puts every event you're on into your phone's calendar and keeps it up to date, so you don't need “Add to calendar” as well (that would show it twice). You only see events you're on or added.</p>`;
-  if(state.draft) h += diaryFormHtml();
-  h += up.length ? up.map(e => eventHtml(e, false)).join("") : `<p class="empty">Nothing coming up.</p>`;
+    <p class="mute small">Subscribing puts every event you're on into your phone's calendar and keeps it up to date, so you don't need “Add to calendar” as well (that would show it twice). You only see events you're on or added. House stays show for everyone; only the people on one get it on their phone.</p>`;
+  if(state.draft) h += state.draft.kind === "stay" ? stayFormHtml() : diaryFormHtml();
+  h += up.length ? up.map(e => card(e, false)).join("") : `<p class="empty">Nothing coming up.</p>`;
   if(past.length){
     h += `<button class="linkbtn" data-act="dia-past">${state.showPastDia ? "Hide" : "Show"} recent events (${past.length})</button>`;
-    if(state.showPastDia) h += past.map(e => eventHtml(e, true)).join("");
+    if(state.showPastDia) h += past.map(e => card(e, true)).join("");
   }
   return h;
 }
@@ -909,29 +939,95 @@ function eventHtml(e, isPast){
   const sameDay = londonParts(new Date(e.starts).getTime()).date === londonParts(new Date(end).getTime()).date;
   const people = e.people || [];
   const [day, mon] = fmtShort(e.starts).split(" ");
-  const prov = isProv(e.id);
+  const prov = isProv(e.id), open = state.open.has(e.id), notes = notesHtml("event", e.id, !open);
   return `<section class="game ev${prov ? " prov" : ""}${isPast ? " past" : ""}">
-    <div class="gtop">
-      <div class="evmain">
+    <div class="gtop${notes ? "" : " solo"}">
+      <button class="ghead" data-act="toggle" data-id="${esc(e.id)}" aria-expanded="${open}">
         <span class="dtile">${esc(fmtDow(e.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
-        <div class="evbody">
+        <span class="gmain">
           <span class="opp">${esc(e.title)}</span>
-          <span class="sub">${esc(fmtKick(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
+          <span class="when">${esc(fmtTime(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
           ${prov ? `<span class="tags"><span class="tag prov">Provisional</span></span>` : ""}
           ${people.length ? `<span class="names">${people.map(esc).join(", ")}</span>` : ""}
-          ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
-          ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
-          <div class="gtools">
-            ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
-            <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
-            <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
-          </div>
-        </div>
-      </div>
-      ${notesHtml("event", e.id, false)}
+        </span>
+      </button>
+      ${notes}
     </div>
-    <div class="cmts">${noteFormHtml("event", e.id)}</div>
+    ${open ? `<div class="evmore">
+      ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
+      ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
+      <div class="gtools">
+        ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
+        <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
+        <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
+      </div>
+    </div>
+    <div class="cmts">${noteFormHtml("event", e.id)}</div>` : ""}
   </section>`;
+}
+
+function stayHtml(s, isPast){
+  const d = stayDays(s), staying = s.staying || [];
+  const also = (s.people || []).filter(n => !staying.some(x => sameName(x, n)));
+  const [day, mon] = fmtShort(s.starts).split(" ");
+  const open = state.open.has(s.id), notes = s.mine ? notesHtml("event", s.id, !open) : "";
+  return `<section class="game ev stay${isPast ? " past" : ""}">
+    <div class="gtop${notes ? "" : " solo"}">
+      <button class="ghead" data-act="toggle" data-id="${esc(s.id)}" aria-expanded="${open}">
+        <span class="dtile">${esc(fmtDow(s.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
+        <span class="gmain">
+          <span class="opp">${esc(stayTitle(s))}</span>
+          <span class="when">${esc(stayWhen(s))} · ${esc(dur(d.n * 1440))}</span>
+          <span class="goers">
+            <span class="names"><span class="kind">Staying</span>${staying.map(esc).join(", ")}</span>
+            ${also.length ? `<span class="names"><span class="kind">Also</span>${also.map(esc).join(", ")}</span>` : ""}
+          </span>
+        </span>
+      </button>
+      ${notes}
+    </div>
+    ${open ? `<div class="evmore">
+      ${s.notes ? `<p class="notes">${esc(s.notes)}</p>` : ""}
+      ${s.by ? `<span class="flag">Updated by ${esc(s.by)}, ${esc(fmtShort(s.at))}</span>` : ""}
+      ${s.mine ? `<div class="gtools">
+        ${isPast || !s.token ? "" : `<a class="btn sm primary" href="${esc(icsUrl(s.token))}" target="_blank" rel="noopener">Add to calendar</a>
+        <button class="btn sm" data-act="stay-share" data-id="${esc(s.id)}">Share link</button>`}
+        <button class="btn sm ghost" data-act="stay-edit" data-id="${esc(s.id)}">Edit</button>
+      </div>` : `<span class="flag">Only the people on it, or whoever booked it, can change it.</span>`}
+    </div>
+    ${s.mine ? `<div class="cmts">${noteFormHtml("event", s.id)}</div>` : ""}` : ""}
+  </section>`;
+}
+
+function stayFormHtml(){
+  const f = state.draft, d = state.data;
+  const names = uniqNames([...(d.members || []), ...f.staying, ...f.also]);
+  const staying = new Set(f.staying.map(n => n.toLowerCase())), also = new Set(f.also.map(n => n.toLowerCase()));
+  const pick = (list, set, pool) => pool.map(n => {
+    const on = set.has(n.toLowerCase());
+    return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act="dia-person" data-list="${list}" data-name="${esc(n)}">${esc(n)}</button>`;
+  }).join("");
+  return `<form id="diaform" class="card form" data-form="stay">
+    <h2>${f.id ? "Edit stay" : "Book a house"}</h2>
+    <div class="flabel">Where</div>
+    <div class="pick">${PLACES.map(p => `<button type="button" class="${f.place === p ? "on" : ""}" aria-pressed="${f.place === p}" data-act="stay-place" data-place="${esc(p)}">${esc(p)}</button>`).join("")}</div>
+    <div class="row2">
+      <label>First day <input type="date" name="first" value="${esc(f.first)}" required></label>
+      <label>Last day <input type="date" name="last" value="${esc(f.last)}" min="${esc(f.first)}" required></label>
+    </div>
+    <div class="flabel">Who's staying</div>
+    <div class="pick">${pick("staying", staying, names)}</div>
+    <div class="flabel">Also put it in the diary of</div>
+    <div class="pick">${pick("also", also, names.filter(n => !staying.has(n.toLowerCase())))}</div>
+    <span class="flag">Everyone sees the stay here. Only the people on it get it on their phone, and only they can change it.</span>
+    <label>Label <input name="title" value="${esc(f.title)}" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Optional, e.g. Half term"></label>
+    <label>Notes <textarea name="notes" rows="3" maxlength="2000" placeholder="Rooms, keys, who's bringing the dog…">${esc(f.notes)}</textarea></label>
+    <span class="acts">
+      <button class="btn primary">${f.id ? "Save changes" : "Book it"}</button>
+      <button type="button" class="btn ghost" data-act="dia-cancel">Cancel</button>
+      ${f.id ? `<button type="button" class="btn danger" data-act="stay-del" data-id="${esc(f.id)}">Delete</button>` : ""}
+    </span>
+  </form>`;
 }
 
 function diaryFormHtml(){
@@ -966,7 +1062,7 @@ function diaryFormHtml(){
 
 function redrawForm(){
   const fm = $("#diaform");
-  if(fm) fm.outerHTML = diaryFormHtml();
+  if(fm) fm.outerHTML = state.draft?.kind === "stay" ? stayFormHtml() : diaryFormHtml();
 }
 
 function shareFeed(name, token){
@@ -977,11 +1073,11 @@ function shareFeed(name, token){
     .then(() => toast("Link copied."), () => toast("Couldn't copy on this device."));
 }
 
-function shareEvent(e){
-  if(!e) return;
+function shareEvent(e, title = e?.title, when = e && fmtKick(e.starts)){
+  if(!e?.token) return;
   const url = icsUrl(e.token);
-  const text = `${e.title}, ${fmtKick(e.starts)}. Tap to add it to your calendar:`;
-  if(navigator.share){ navigator.share({ title:e.title, text, url }).catch(()=>{}); return; }
+  const text = `${title}, ${when}. Tap to add it to your calendar:`;
+  if(navigator.share){ navigator.share({ title, text, url }).catch(()=>{}); return; }
   (navigator.clipboard ? navigator.clipboard.writeText(text + " " + url) : Promise.reject())
     .then(() => toast("Link copied."), () => toast("Couldn't copy on this device."));
 }
@@ -997,9 +1093,11 @@ function notesFor(kind, id){
     .sort((a,b) => (noteKind(b) === "alert") - (noteKind(a) === "alert") || new Date(a.at) - new Date(b.at));
 }
 
-// peek: the collapsed game card, three at most; a tap opens the card.
+// peek: a collapsed card, three at most; a tap opens the card. Nothing
+// posted: no column at all.
 function notesHtml(kind, id, peek){
   const list = notesFor(kind, id), shown = peek ? list.slice(0, 3) : list;
+  if(!list.length) return "";
   const rows = shown.map(c => {
     const k = noteKind(c);
     return `<div class="note k-${k}">
@@ -1011,7 +1109,7 @@ function notesHtml(kind, id, peek){
   }).join("");
   const more = list.length - shown.length;
   return `<div class="gnotes${peek ? " peek" : ""}"${peek ? ` data-act="toggle" data-id="${esc(id)}"` : ""}>
-    ${rows || `<span class="nnone">Nothing posted yet</span>`}
+    ${rows}
     ${more ? `<span class="more">+${more} more</span>` : ""}
   </div>`;
 }
@@ -1100,11 +1198,30 @@ document.addEventListener("click", e => {
     case "dia-cancel": state.draft = null; render(); break;
     case "dia-past": state.showPastDia = !state.showPastDia; render(); break;
     case "dia-person": {
-      const f = state.draft, n = b.dataset.name;
-      if(!f) break;
-      const i = f.people.findIndex(p => p.toLowerCase() === n.toLowerCase());
-      if(i < 0) f.people.push(n); else f.people.splice(i, 1);
+      const f = state.draft, n = b.dataset.name, list = f?.[b.dataset.list || "people"];
+      if(!list) break;
+      const at = arr => arr.findIndex(p => sameName(p, n));
+      const i = at(list);
+      if(i >= 0) list.splice(i, 1);
+      else{
+        list.push(n);
+        if(list === f.staying && at(f.also) >= 0) f.also.splice(at(f.also), 1);
+      }
       redrawForm();
+      break;
+    }
+    case "stay-new": state.draft = newStay(null); render(); window.scrollTo(0,0); break;
+    case "stay-edit": {
+      const s = findStay(id);
+      if(s){ state.draft = newStay(s); render(); window.scrollTo(0,0); }
+      break;
+    }
+    case "stay-place": if(state.draft){ state.draft.place = b.dataset.place; redrawForm(); } break;
+    case "stay-share": { const s = findStay(id); if(s) shareEvent(s, stayTitle(s), stayWhen(s)); break; }
+    case "stay-del": {
+      const s = findStay(id);
+      if(s && confirm(`Delete ${stayTitle(s)} (${stayWhen(s)})? Copies already added to phones stay there.`))
+        write("dia|" + id, async () => { await rpc("ua_diary_delete", { p_id:id }); state.draft = null; }, b);
       break;
     }
     case "dia-prov":
@@ -1201,6 +1318,31 @@ document.addEventListener("submit", e => {
         if(r && r.ok === false){
           d.retake = true;
           toast("Someone else changed this event just now. Your version is still here: save again to keep it.");
+          return;
+        }
+        if(state.draft === d) state.draft = null;
+      }, btn);
+      break;
+    }
+    case "stay": {
+      const d = state.draft;
+      if(!d) break;
+      Object.assign(d, { title:val("title"), first:val("first"), last:val("last"), notes:val("notes") });
+      if(!d.first || !d.last){ toast("Pick the first and last day."); break; }
+      if(d.last < d.first){ toast("The last day is before the first."); break; }
+      if(!d.staying.length){ toast("Pick who's staying."); break; }
+      const clash = (state.data.stays || []).filter(s => {
+        const x = stayDays(s);
+        return s.id !== d.id && s.place === d.place && x.first <= d.last && x.last >= d.first;
+      });
+      if(clash.length && !confirm(`${d.place} is already booked then: ${clash.map(s => `${(s.staying || []).join(", ")}, ${stayWhen(s)}`).join("; ")}. Book anyway?`)) break;
+      const ev = d.id ? findStay(d.id) : null;
+      write("dia|" + (d.id || "stay"), async () => {
+        const r = await rpc("ua_stay_save", { p_id:d.id, p_place:d.place, p_title:d.title || null, p_first:d.first, p_last:d.last,
+          p_staying:d.staying, p_also:d.also, p_notes:d.notes || null, p_expect:d.retake ? (ev ? ev.at : null) : d.expect });
+        if(r && r.ok === false){
+          d.retake = true;
+          toast("Someone else changed this stay just now. Your version is still here: save again to keep it.");
           return;
         }
         if(state.draft === d) state.draft = null;

@@ -20,6 +20,7 @@ SECTION INDEX
 §11  Family Diary
 §12  Look & Feel
 §13  Comments
+§14  House Stays
 
 ════════════════════════════════════════════════════════════
 §0  GLOBAL INVARIANTS
@@ -78,10 +79,13 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
 - ua_stock: id, name (unique, any case), category, status
   have | low | out, retired (removed but remembered), updated_by,
   updated_at.
-- ua_diary: id, title, starts_at (UTC), minutes (5 min to 14 days),
-  people (text[] of member names), notes, provisional (boolean, default
-  false; not in schema.sql), ics_token (the event link's secret), seq
-  (bumped on each edit), created_by, updated_by, updated_at.
+- ua_diary: id, title, starts_at (UTC), minutes (5 min to 60 days; an
+  ordinary event 14 days at most, set by ua_diary_save), people (text[]
+  of member names), notes, provisional (boolean, default false), place
+  (null, or the house for a stay) and staying (who's at the house; §14
+  (House Stays)), ics_token (the event link's secret), seq (bumped on
+  each edit), created_by, updated_by, updated_at. provisional, place and
+  staying are not in schema.sql.
 - ua_comments: id, game_id or event_id (exactly one; deleting the game
   or event deletes its comments), kind (comment | question | alert,
   default comment), body (1–500 characters), member_id, created_at. Not
@@ -166,15 +170,18 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   between boxes, while typing), never under the header. The box does
   not save when you tap away from it: that would race Void and Clear on
   the same seat.
-- Game card, two columns. Left: the opponent's crest with an H/A badge,
-  the opponent, kick-off, tags for competition and Midweek/Weekend, who's
+- Game card. Left: the opponent's crest with an H/A badge, the
+  opponent, kick-off, tags for competition and Midweek/Weekend, who's
   going (one line per seat kind: DC, GA, or Away from SEAT_KIND; void
-  seats left out), the seat tally, then I'm going. Right: the game's
-  comments, questions and alerts (§13 (Comments)). Collapsed, the right
-  column shows the first three and "+N more"; tapping either side opens
-  the card, which shows all of them, the post box and the seats below.
-  On phones (520px and under) the crest sits above the opponent and the
-  right column takes 42%.
+  seats left out), the seat tally, then I'm going. Right, only when
+  anything has been posted: the game's comments, questions and alerts
+  (§13 (Comments)); with nothing posted the left side takes the full
+  width (.gtop.solo). Collapsed, the right column shows the first three
+  and "+N more"; tapping either side opens the card, which shows all of
+  them, the post box and the seats below. On phones (520px and under) a
+  card with a notes column puts the crest above the opponent and gives
+  the column 42%; without one the crest stays beside it. Diary cards use
+  the same layout (§11 (Family Diary)).
 - I'm going (goingHtml): one tap assigns the signed-in member to the
   first free seat in the card's seat order (DC before GA at home)
   through ua_set_seat with the usual p_expect, so if someone takes that
@@ -257,9 +264,9 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
   4 render (4a tickets, 4b stock, 4c account sheet, 4d diary, 4e
   comments), 5 events (delegated click/submit/keydown/input on data-act
   / data-form), 6 boot.
-- load calls ua_load, ua_comments (§13 (Comments)) and
-  ua_diary_provisional (§11 (Family Diary)) side by side and stores the
-  merged result. The last good copy is in localStorage (ua_cache), so
+- load calls ua_load, ua_comments (§13 (Comments)), ua_diary_provisional
+  (§11 (Family Diary)) and ua_stays (§14 (House Stays)) side by side and
+  stores the merged result. The last good copy is in localStorage (ua_cache), so
   the app opens offline with a banner; writes then fail with "No
   connection". If only one of the side calls fails, its previous copy
   stays on screen.
@@ -323,6 +330,13 @@ SQL change log (oldest first: date, label, objects):
   (default false) and its grants; replaced ua_ics_vevent (STATUS,
   TRANSP, "Provisional: " title); created ua_diary_provisional with its
   grants. ua_load unchanged.
+- 1 Dec 2026, house stays: added ua_diary.place (check
+  ua_diary_place_check) and ua_diary.staying; replaced
+  ua_diary_minutes_check (5 to 86400 minutes); replaced ua_ics_vevent
+  (all-day stays, keeping the provisional STATUS, TRANSP and title;
+  confirmed events now say STATUS:CONFIRMED); created ua_stay_save and
+  ua_stays with their grants. ua_load, ua_diary_save, ua_diary_ics and
+  ua_diary_feed unchanged.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -354,10 +368,10 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
   if one is added it must also rename them inside ua_diary.people.
 - Seat name order (rank_dc, rank_ga) can only be changed in the SQL
   editor; a new member needs ranks set there to move up the list.
-- ua_comments and ua_diary_provisional are separate calls only because
-  the live ua_load is ahead of schema.sql and hasn't been re-read. Fold
-  both into ua_load when it is next rewritten (take its live text with
-  pg_get_functiondef first).
+- ua_comments, ua_diary_provisional and ua_stays are separate calls only
+  because the live ua_load is ahead of schema.sql and hasn't been
+  re-read. Fold all three into ua_load when it is next rewritten (take
+  its live text with pg_get_functiondef first).
 
 ════════════════════════════════════════════════════════════
 §11  FAMILY DIARY
@@ -411,10 +425,14 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
   (shows as busy), and its title starts "Provisional: ". The flag
   reaches the app through ua_diary_provisional, a separate call (§10
   (Open Items)), and saving it bumps seq like any edit.
-- Each event card has a date tile on the left (weekday, day, month, in
-  London time); on phones it sits above the title. Comments, questions
-  and alerts sit in the right-hand column, with the post box under the
-  card (§13 (Comments)).
+- Event cards work like game cards (§4 (Arsenal Tickets)). Collapsed: a
+  date tile (weekday, day, month, in London time), the title, start and
+  end time with the length, the Provisional tag and who's coming, plus
+  the notes column only when something has been posted. Tapping opens
+  the event's notes, who updated it, Add to calendar, Share link, Edit
+  and the post box (state.open, shared with games).
+- House stays are ua_diary rows too, with their own form, cards and
+  visibility: §14 (House Stays).
 
 ════════════════════════════════════════════════════════════
 §12  LOOK & FEEL
@@ -451,7 +469,8 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
   .86 opacity; a press darkens and never moves. Transitions are 150ms
   and switch off under prefers-reduced-motion.
 - Rails: a 3px left rail carries meaning: competition on game cards
-  (§4 (Arsenal Tickets)), plum on diary events, amber or red on stock
+  (§4 (Arsenal Tickets)), plum on diary events, sea on house stays (the
+  date tile follows the rail), amber or red on stock
   lines marked Low or Out, amber on the offline banner. A dashed border
   marks a provisional diary event (§11 (Family Diary)).
 - Past cards are faded to .7 and return to full strength while a field
@@ -481,9 +500,11 @@ KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_com
 - Look: an alert is a red-tinted box with a 2px red rail and an Alert
   label; a question has a 2px --sea rail and a Question label; a
   comment is plain.
-- They sit in the card's right-hand column. Game cards show the first
-  three until opened (§4 (Arsenal Tickets)); diary cards always show
-  all, with the post box under the card.
+- They sit in the card's right-hand column, which is left out while
+  nothing has been posted. Game and diary cards alike show the first
+  three until opened, then all of them with the post box under the card
+  (§4 (Arsenal Tickets), §11 (Family Diary)). On a house stay only the
+  people on it see them (§14 (House Stays)).
 - Post box (noteFormHtml): a Comment / Question / Alert switch, the
   text, Post. The chosen kind lives in state.cmk and resets to comment
   after a post.
@@ -495,3 +516,41 @@ KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_com
   Items)). Same 45-day window as the lists.
 - A half-typed note lives in state.cm, so a failed post, the refresh or
   a tab switch keeps it. write's per-key guard stops a double post.
+
+════════════════════════════════════════════════════════════
+§14  HOUSE STAYS
+KEYWORDS: stays, house, Oxwich, Virginia Water, block out, booking, ua_stays, ua_stay_save, place, staying, PLACES, all-day, VALUE=DATE, TRANSP, clash, stayHtml, stayFormHtml, newStay, stayDays, findStay, Also
+════════════════════════════════════════════════════════════
+- Blocks out whole days at a family house: Oxwich or Virginia Water.
+  PLACES in index.html mirrors the check in ua_stay_save and the
+  ua_diary_place_check constraint; change all three together. Owners'
+  names never go in a file (§0 (Global Invariants)).
+- A stay is a ua_diary row with place set, so it uses the existing
+  calendar links, comments and delete (§11 (Family Diary)). staying is
+  who's at the house; people is staying plus anyone else it should
+  reach ("Also"), and is what the feeds and visibility match on. Stays
+  are never provisional.
+- Dates: first and last day, inclusive, as London dates, 1 to 60 days.
+  Stored as starts_at = London midnight of the first day and minutes =
+  days × 1440. In the calendar it is an all-day event (VALUE=DATE, end
+  date exclusive), shown as free (TRANSP:TRANSPARENT), LOCATION the
+  house, titled "<house> – <who's staying>" or "<house>: <label> –
+  <who's staying>". The description lists who's staying, then notes.
+- The label is optional; left blank, the title is stored as the house
+  name.
+- Everyone sees every stay in the Diary tab, so anyone can tell a house
+  is taken (ua_stays). Calendar buttons, Edit, Delete, comments and the
+  post box show only to the people on it and whoever booked it (mine,
+  from ua_diary_visible); only they are sent the link token.
+- Clash: saving a stay that overlaps another at the same house asks
+  "Book anyway?" in the app. The database allows overlaps.
+- Conflicts work as for events: p_expect, ok:false, save again to keep
+  yours.
+- ua_load is unchanged, so it still lists stays you're on among the
+  ordinary events; the app drops those ids and draws them from ua_stays.
+  On a device where ua_stays has never loaded, they show as plain events.
+- Cards: as event cards (§11 (Family Diary)) with a sea rail and date
+  tile. Collapsed: the house (and label), the date range and length,
+  then Staying and Also lines. Opening shows the notes and who updated
+  it; for the people on it also the calendar buttons, Edit and the post
+  box, and for anyone else a line saying only they can change it.
