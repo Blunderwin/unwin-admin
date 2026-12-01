@@ -3,7 +3,8 @@
     "allow": [
       "Read(**)",
       "Grep(**)",
-      "Glob(**)"
+      "Glob(**)",
+      "mcp__personal-db"
     ],
     "deny": [
       "Edit",

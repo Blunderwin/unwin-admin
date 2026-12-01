@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "personal-db": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=iyojwrkfqcxpwdoigmuz&read_only=true&features=database,docs"
+    }
+  }
+}
