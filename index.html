@@ -329,10 +329,14 @@ const SB = {
 /* ---------- 2. Constants + utilities ---------- */
 // Mirrors ua_seats() in schema.sql.
 const SEATS = { H:["DC1","DC2","GA1","GA2","GA3","GA4"], A:["AW1","AW2","AW3","AW4"] };
-const SEAT_KIND = { DC:"DC", GA:"GA", AW:"Away" };
+const SEAT_KIND = { DC:"DC", GA:"GA", AW:"Away", PR:"Pre", PO:"Post" };
 const seatName = k => SEAT_KIND[k.slice(0,2)] + " " + k.slice(2);
 // Which extra seats a game can take; mirrors the check in ua_add_seats().
 const VENUE_KINDS = { H:["DC","GA"], A:["AW"] };
+// DC pre- and post-match passes: home only, added through More…, never counted as seats.
+const PASSES = ["PR","PO"];
+const isPass = k => PASSES.includes(k.slice(0,2));
+const kindName = k => SEAT_KIND[k] + (PASSES.includes(k) ? "-match" : "");
 const kindRank = k => Object.keys(SEAT_KIND).indexOf(k.slice(0,2));
 function seatKeys(g, seats){
   const keys = new Set(SEATS[g.venue] || []);
@@ -601,14 +605,14 @@ function addGameHtml(){
 const isTbc = id => (state.data?.tbc || []).includes(id);
 
 function gameHtml(g, seats, isPast){
-  const keys = seatKeys(g, seats);
-  const count = s => keys.filter(k => (seats[k]?.status || "free") === s).length;
+  const keys = seatKeys(g, seats), seatOnly = keys.filter(k => !isPass(k));
+  const count = s => seatOnly.filter(k => (seats[k]?.status || "free") === s).length;
   const going = count("assigned"), voided = count("void"), free = count("free");
   const tally = [going && `${going} going`, voided && `${voided} void`, free && `${free} free`].filter(Boolean).join(" · ");
   const holders = {};
   for(const k of keys) if(seats[k]?.status === "assigned") (holders[k.slice(0,2)] ||= []).push(seats[k].holder);
   const names = Object.entries(holders).map(([p, list]) =>
-    `<span class="names"><span class="kind">${SEAT_KIND[p]}</span>${list.map(esc).join(", ")}</span>`).join("");
+    `<span class="names"><span class="kind">${kindName(p)}</span>${list.map(esc).join(", ")}</span>`).join("");
   const held = new Set(Object.values(holders).flat().map(n => String(n || "").toLowerCase()));
   const ng = (state.data.not_going || []).filter(x => x.game_id === g.id);
   const out = ng.filter(x => !held.has(x.name.toLowerCase())).map(x => esc(x.name)).join(", ");
@@ -636,7 +640,7 @@ function gameHtml(g, seats, isPast){
             ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}
           </span>
         </button>
-        ${isPast ? "" : goingHtml(g, seats, keys, ng)}
+        ${isPast ? "" : goingHtml(g, seats, seatOnly, ng)}
         </div>
       </div>
       ${open ? seatsHtml(g, seats, keys) : ""}
@@ -664,7 +668,7 @@ function seatsHtml(g, seats, keys){
   const rows = keys.map(k => {
     const t = seats[k], st = t?.status || "free";
     const verb = t?.extra && st === "free" ? "Added" : { free:"Cleared", assigned:"Assigned", void:"Voided" }[st];
-    const meta = [t?.extra && (t.from ? "From " + esc(t.from) : "Extra seat"),
+    const meta = [t?.extra && (t.from ? "From " + esc(t.from) : isPass(k) ? "DC pass" : "Extra seat"),
                   t && t.by && `${verb} by ${esc(t.by)}, ${esc(fmtShort(t.at))}`].filter(Boolean).join(" · ");
     const ds = `data-game="${gid}" data-seat="${k}"`;
     return `<div class="seat st-${st}">
@@ -693,7 +697,7 @@ function seatsHtml(g, seats, keys){
       ${gifts.map(x => `<button class="btn sm" data-act="extra" data-id="${gid}" data-kind="${x.kind}" data-n="${x.n}" data-from="${esc(x.from)}">${giftLabel(x)}</button>`).join("")}
       <button class="btn sm ghost" data-act="extra-form" data-id="${gid}">${state.extraFor === g.id ? "Cancel" : "More…"}</button>
     </div>
-    ${state.extraFor === g.id ? extraFormHtml(g, kinds) : ""}
+    ${state.extraFor === g.id ? extraFormHtml(g, g.venue === "H" ? [...kinds, ...PASSES] : kinds) : ""}
     <div class="gtools">
       <span class="mute small">Seats:</span>
       <button class="btn sm${g.venue === "H" ? " on" : ""}" data-act="venue" data-id="${gid}" data-v="H">Home</button>
@@ -707,11 +711,11 @@ function seatsHtml(g, seats, keys){
 function extraFormHtml(g, kinds){
   return `<form class="form" data-form="extras" data-id="${esc(g.id)}">
     <div class="row2">
-      <label>Seats <select name="kind">${kinds.map(k => `<option value="${k}">${SEAT_KIND[k]}</option>`).join("")}</select></label>
+      <label>What <select name="kind">${kinds.map(k => `<option value="${k}">${kindName(k)}${PASSES.includes(k) ? " pass" : ""}</option>`).join("")}</select></label>
       <label>How many <select name="n">${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join("")}</select></label>
     </div>
     <label>From <input name="from" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="Who gave them (blank if bought)"></label>
-    <button class="btn primary">Add seats</button>
+    <button class="btn primary">Add</button>
   </form>`;
 }
 
@@ -734,7 +738,7 @@ function seatWrite(gameId, seat, status, btn){
 // in family order, then "Not listed" unless one matches exactly.
 function showSugg(inp){
   const q = inp.value.trim(), d = state.data || {};
-  const order = d.seat_order?.[inp.dataset.seat.startsWith("DC") ? "DC" : "GA"] || d.members || [];
+  const order = d.seat_order?.[/^(DC|PR|PO)/.test(inp.dataset.seat) ? "DC" : "GA"] || d.members || [];
   const rank = n => { const i = order.findIndex(m => m.toLowerCase() === n.toLowerCase()); return i < 0 ? order.length : i; };
   const list = q
     ? uniqNames([...order, ...(d.holders || [])]).map(n => ({ n, s:score(q, n) })).filter(x => x.s >= 0.3)

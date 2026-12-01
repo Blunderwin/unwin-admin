@@ -80,7 +80,8 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
   No row means free (usual seats only; an extra seat always has a row).
   Deleting a game deletes its seats.
 - ua_extras: one row per batch of extra seats added to a game: game_id,
-  kind DC | GA | AW, n, from_name (who gave them; null = bought),
+  kind DC | GA | AW | PR | PO (PR, PO: DC passes, §4 (Arsenal Tickets)),
+  n, from_name (who gave them; null = bought),KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home gold, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list, DC pass, pre-match, post-match, PASSES, isPass, kindName, PR, PO
   added_by, added_at. ua_tickets.extra points at it.
 - ua_stock: id, name (unique, any case), category, status
   have | low | out, retired (removed but remembered), updated_by,
@@ -146,6 +147,13 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   (DC3, GA5, AW5…) and behave as ordinary seats. "More…" adds several
   at once and records who gave them. Remove (ua_remove_seat) works only
   on a free extra seat.
+- DC passes: pre- and post-match passes, ordered per home game, are
+  added from More… (Pre-match pass / Post-match pass) and stored as
+  extra seats of kind PR and PO (Pre 1, Post 1…). They take a name like
+  a seat, the empty box offering the DC order, and show on the card's
+  who's going lines as Pre-match / Post-match. They never count in the
+  seat tally and I'm going never picks one. Home only (ua_add_seats);
+  no one-tap buttons, since they're bought, not given.
 - Gift shortcuts: every named batch stays in ua_extras, and ua_load
   returns the eight most recent distinct (name, kind, count) as gifts.
   Each is a one-tap button, "<name> ×2", on games whose venue takes that
@@ -420,6 +428,9 @@ SQL change log (oldest first: date, label, objects):
   ua_load, ua_diary_save and ua_diary_feed unchanged.
 - 1 Dec 2026, tbc: added ua_games.tbc (default false, written by the
   sync); created ua_games_tbc with its grants. ua_load unchanged.
+- 1 Dec 2026, dc passes: replaced ua_extras_kind_check (adds PR, PO);
+  replaced ua_add_seats (PR and PO allowed at home) with its grants.
+  ua_load, ua_set_seat and ua_remove_seat unchanged.
 - 1 Dec 2026, broadcaster: added ua_games.tv (written by the sync);
   created ua_games_tv with its grants. ua_load unchanged.
 
