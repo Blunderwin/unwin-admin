@@ -113,11 +113,10 @@ input::-webkit-date-and-time-value{text-align:left}
 .game.home{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .game.past{opacity:.7}
 .game.past:focus-within{opacity:1}
-.gtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);min-height:168px}
-.gtop.solo{grid-template-columns:minmax(0,1fr);min-height:0}
 .gleft{display:grid;align-content:start;min-width:0}
-.gquick{display:flex;align-items:center;gap:8px;padding:0 16px 16px 81px}
+.gquick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 16px 81px}
 .going{font-size:13px;font-weight:700;color:var(--ok)}
+.notgoing{font-size:13px;font-weight:700;color:var(--mute)}
 .ghead{display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;border:0;background:none;padding:16px 16px 16px 19px}
 .crest{flex:none;position:relative;width:48px;height:48px}
 .logo{width:100%;height:100%;border-radius:var(--r-sm);background:var(--tile);display:grid;place-items:center;font-weight:700;font-size:12.5px;letter-spacing:.03em;color:#55595f}
@@ -140,6 +139,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .names{display:flex;align-items:baseline;gap:8px;font-size:13.5px;overflow-wrap:anywhere}
 .names .kind{flex:none;min-width:3.6em;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
 .home .names .kind{color:var(--gold-ink)}
+.names.out,.names.out .kind{color:var(--mute)}
 .flag{font-size:12px;color:var(--mute)}
 .flag.bad{color:var(--bad);font-weight:600}
 .tally{margin-top:4px;font-size:12.5px;color:var(--mute)}
@@ -160,7 +160,8 @@ input::-webkit-date-and-time-value{text-align:left}
 .opt:last-child{border-bottom:0}
 .opt:active{background:var(--wash)}
 .opt.add{color:var(--acc);font-weight:600}
-.gnotes{display:grid;align-content:start;gap:10px;min-width:0;padding:16px 14px;border-left:1px solid var(--line)}
+.gnotes{display:grid;align-content:start;gap:10px;min-width:0;padding:12px 16px 14px 19px;border-top:1px solid var(--line)}
+.gnotes + .cmts{border-top:0;padding-top:0}
 .gnotes.peek{cursor:pointer}
 .note{display:grid;gap:2px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .note.k-question{padding-left:8px;box-shadow:inset 2px 0 0 var(--sea)}
@@ -175,14 +176,10 @@ input::-webkit-date-and-time-value{text-align:left}
 @media (max-width:520px){
   .seat{grid-template-columns:52px 1fr}
   .seat .acts{grid-column:2}
-  .gtop{grid-template-columns:minmax(0,1fr) minmax(0,42%)}
-  .ghead{flex-direction:column;gap:10px;padding-right:12px}
-  .solo .ghead{flex-direction:row;gap:14px}
-  .solo .gquick{padding-left:73px}
+  .ghead{padding-right:12px}
   .crest{width:40px;height:40px}
   .logo img{width:28px;height:28px}
-  .gquick{padding-left:19px}
-  .gnotes{padding:14px 12px}
+  .gquick{padding-left:73px}
 }
 
 /* Stock */
@@ -213,7 +210,6 @@ input::-webkit-date-and-time-value{text-align:left}
 .ev{--comp:var(--plum)}
 .ev.stay{--comp:var(--sea)}
 .ev.prov{border-style:dashed;border-color:var(--line2)}
-.ev .gtop{min-height:0}
 .evmore{display:grid;gap:6px;border-top:1px solid var(--line);padding:12px 16px 14px 19px}
 .evmore .notes{margin:0}
 .tag.prov{background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn)}
@@ -473,10 +469,11 @@ async function load(){
   state.loading = true;
   try{
     const side = fn => rpc(fn, {}).catch(e => { if(e.code === "P0003") throw e; return null; });
-    const [d, cm, pv, st] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays")]);
+    const [d, cm, pv, st, ng] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list")]);
     d.comments = cm || state.data?.comments || [];
     d.provisional = pv || state.data?.provisional || [];
     d.stays = st || state.data?.stays || [];
+    d.not_going = ng || state.data?.not_going || [];
     state.data = d; state.offline = false; state.at = new Date().toISOString();
     if(d.me){ state.me = d.me; LS.set(K.me, JSON.stringify(d.me)); }
     LS.set(K.cache, JSON.stringify(d)); LS.set(K.cacheAt, state.at);
@@ -597,6 +594,9 @@ function gameHtml(g, seats, isPast){
   for(const k of keys) if(seats[k]?.status === "assigned") (holders[k.slice(0,2)] ||= []).push(seats[k].holder);
   const names = Object.entries(holders).map(([p, list]) =>
     `<span class="names"><span class="kind">${SEAT_KIND[p]}</span>${list.map(esc).join(", ")}</span>`).join("");
+  const held = new Set(Object.values(holders).flat().map(n => String(n || "").toLowerCase()));
+  const ng = (state.data.not_going || []).filter(x => x.game_id === g.id);
+  const out = ng.filter(x => !held.has(x.name.toLowerCase())).map(x => esc(x.name)).join(", ");
   const open = state.open.has(g.id);
   const flags = [
     g.gone && `<span class="flag bad">No longer in Arsenal's calendar</span>`,
@@ -605,35 +605,39 @@ function gameHtml(g, seats, isPast){
   ].filter(Boolean).join("");
   const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open);
   return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${isPast ? " past" : ""}">
-    <div class="gtop${notes ? "" : " solo"}">
-      <div class="gleft">
+  <div class="gtop">
+    <div class="gleft">
         <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
           <span class="crest">${crestHtml(g.opponent)}<span class="ha ${g.venue}">${g.venue}</span></span>
           <span class="gmain">
             <span class="opp">${esc(g.opponent)}</span>
             <span class="when">${esc(fmtKick(g.kickoff))}</span>
             <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span></span>
-            ${names ? `<span class="goers">${names}</span>` : ""}
+            ${names || out ? `<span class="goers">${names}${out ? `<span class="names out"><span class="kind">Not going</span>${out}</span>` : ""}</span>` : ""}
             ${flags}
             ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}
           </span>
         </button>
-        ${isPast ? "" : goingHtml(g, seats, keys)}
+        ${isPast ? "" : goingHtml(g, seats, keys, ng)}
+        </div>
       </div>
+      ${open ? seatsHtml(g, seats, keys) : ""}
       ${notes}
-    </div>
-    ${open ? `<div class="cmts">${noteFormHtml("game", g.id)}</div>` + seatsHtml(g, seats, keys) : ""}
+      ${open ? `<div class="cmts">${noteFormHtml("game", g.id)}</div>` : ""}
   </section>`;
 }
 
 // One tap puts the signed-in member in the first free seat, in the
 // card's seat order. ua_set_seat's p_expect catches a seat taken since.
-function goingHtml(g, seats, keys){
-  const me = state.me.name.toLowerCase();
+// I'm not going marks you out; from a seat it frees that seat too.
+function goingHtml(g, seats, keys, ng){
+  const me = state.me.name.toLowerCase(), gid = esc(g.id);
   const mine = keys.find(k => seats[k]?.status === "assigned" && String(seats[k].holder || "").toLowerCase() === me);
-  if(mine) return `<div class="gquick"><span class="going">You're in ${seatName(mine)}</span></div>`;
+  const no = `<button class="btn sm" data-act="not-going" data-game="${gid}"${mine ? ` data-seat="${mine}"` : ""}>I'm not going</button>`;
+  if(mine) return `<div class="gquick"><span class="going">You're in ${seatName(mine)}</span>${no}</div>`;
+  if(ng.some(x => x.mine)) return `<div class="gquick"><span class="notgoing">You're not going</span><button class="btn sm ghost" data-act="not-going-undo" data-game="${gid}">Undo</button></div>`;
   const seat = keys.find(k => (seats[k]?.status || "free") === "free");
-  return seat ? `<div class="gquick"><button class="btn sm primary" data-act="going" data-game="${esc(g.id)}" data-seat="${seat}">I'm going</button></div>` : "";
+  return `<div class="gquick">${seat ? `<button class="btn sm primary" data-act="going" data-game="${gid}" data-seat="${seat}">I'm going</button>` : ""}${no}</div>`;
 }
 
 function seatsHtml(g, seats, keys){
@@ -941,28 +945,28 @@ function eventHtml(e, isPast){
   const [day, mon] = fmtShort(e.starts).split(" ");
   const prov = isProv(e.id), open = state.open.has(e.id), notes = notesHtml("event", e.id, !open);
   return `<section class="game ev${prov ? " prov" : ""}${isPast ? " past" : ""}">
-    <div class="gtop${notes ? "" : " solo"}">
-      <button class="ghead" data-act="toggle" data-id="${esc(e.id)}" aria-expanded="${open}">
-        <span class="dtile">${esc(fmtDow(e.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
-        <span class="gmain">
-          <span class="opp">${esc(e.title)}</span>
-          <span class="when">${esc(fmtTime(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
-          ${prov ? `<span class="tags"><span class="tag prov">Provisional</span></span>` : ""}
-          ${people.length ? `<span class="names">${people.map(esc).join(", ")}</span>` : ""}
-        </span>
-      </button>
-      ${notes}
+  <div class="gtop">
+    <button class="ghead" data-act="toggle" data-id="${esc(e.id)}" aria-expanded="${open}">
+      <span class="dtile">${esc(fmtDow(e.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
+      <span class="gmain">
+        <span class="opp">${esc(e.title)}</span>
+        <span class="when">${esc(fmtTime(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
+        ${prov ? `<span class="tags"><span class="tag prov">Provisional</span></span>` : ""}
+        ${people.length ? `<span class="names">${people.map(esc).join(", ")}</span>` : ""}
+      </span>
+    </button>
+  </div>
+  ${open ? `<div class="evmore">
+    ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
+    ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
+    <div class="gtools">
+      ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
+      <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
+      <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
     </div>
-    ${open ? `<div class="evmore">
-      ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
-      ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
-      <div class="gtools">
-        ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
-        <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
-        <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
-      </div>
-    </div>
-    <div class="cmts">${noteFormHtml("event", e.id)}</div>` : ""}
+  </div>` : ""}
+  ${notes}
+  ${open ? `<div class="cmts">${noteFormHtml("event", e.id)}</div>` : ""}
   </section>`;
 }
 
@@ -972,30 +976,30 @@ function stayHtml(s, isPast){
   const [day, mon] = fmtShort(s.starts).split(" ");
   const open = state.open.has(s.id), notes = s.mine ? notesHtml("event", s.id, !open) : "";
   return `<section class="game ev stay${isPast ? " past" : ""}">
-    <div class="gtop${notes ? "" : " solo"}">
-      <button class="ghead" data-act="toggle" data-id="${esc(s.id)}" aria-expanded="${open}">
-        <span class="dtile">${esc(fmtDow(s.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
-        <span class="gmain">
-          <span class="opp">${esc(stayTitle(s))}</span>
-          <span class="when">${esc(stayWhen(s))} · ${esc(dur(d.n * 1440))}</span>
-          <span class="goers">
-            <span class="names"><span class="kind">Staying</span>${staying.map(esc).join(", ")}</span>
-            ${also.length ? `<span class="names"><span class="kind">Also</span>${also.map(esc).join(", ")}</span>` : ""}
-          </span>
+  <div class="gtop">
+    <button class="ghead" data-act="toggle" data-id="${esc(s.id)}" aria-expanded="${open}">
+      <span class="dtile">${esc(fmtDow(s.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
+      <span class="gmain">
+        <span class="opp">${esc(stayTitle(s))}</span>
+        <span class="when">${esc(stayWhen(s))} · ${esc(dur(d.n * 1440))}</span>
+        <span class="goers">
+          <span class="names"><span class="kind">Staying</span>${staying.map(esc).join(", ")}</span>
+          ${also.length ? `<span class="names"><span class="kind">Informed</span>${also.map(esc).join(", ")}</span>` : ""}
         </span>
-      </button>
-      ${notes}
-    </div>
-    ${open ? `<div class="evmore">
-      ${s.notes ? `<p class="notes">${esc(s.notes)}</p>` : ""}
-      ${s.by ? `<span class="flag">Updated by ${esc(s.by)}, ${esc(fmtShort(s.at))}</span>` : ""}
-      ${s.mine ? `<div class="gtools">
-        ${isPast || !s.token ? "" : `<a class="btn sm primary" href="${esc(icsUrl(s.token))}" target="_blank" rel="noopener">Add to calendar</a>
-        <button class="btn sm" data-act="stay-share" data-id="${esc(s.id)}">Share link</button>`}
-        <button class="btn sm ghost" data-act="stay-edit" data-id="${esc(s.id)}">Edit</button>
-      </div>` : `<span class="flag">Only the people on it, or whoever booked it, can change it.</span>`}
-    </div>
-    ${s.mine ? `<div class="cmts">${noteFormHtml("event", s.id)}</div>` : ""}` : ""}
+      </span>
+    </button>
+  </div>
+  ${open ? `<div class="evmore">
+    ${s.notes ? `<p class="notes">${esc(s.notes)}</p>` : ""}
+    ${s.by ? `<span class="flag">Updated by ${esc(s.by)}, ${esc(fmtShort(s.at))}</span>` : ""}
+    ${s.mine ? `<div class="gtools">
+      ${isPast || !s.token ? "" : `<a class="btn sm primary" href="${esc(icsUrl(s.token))}" target="_blank" rel="noopener">Add to calendar</a>
+      <button class="btn sm" data-act="stay-share" data-id="${esc(s.id)}">Share link</button>`}
+      <button class="btn sm ghost" data-act="stay-edit" data-id="${esc(s.id)}">Edit</button>
+    </div>` : `<span class="flag">Only the people on it, or whoever booked it, can change it.</span>`}
+  </div>` : ""}
+  ${notes}
+  ${open && s.mine ? `<div class="cmts">${noteFormHtml("event", s.id)}</div>` : ""}
   </section>`;
 }
 
@@ -1017,7 +1021,7 @@ function stayFormHtml(){
     </div>
     <div class="flabel">Who's staying</div>
     <div class="pick">${pick("staying", staying, names)}</div>
-    <div class="flabel">Also put it in the diary of</div>
+    <div class="flabel">Informed (it goes in their diary too)</div>
     <div class="pick">${pick("also", also, names.filter(n => !staying.has(n.toLowerCase())))}</div>
     <span class="flag">Everyone sees the stay here. Only the people on it get it on their phone, and only they can change it.</span>
     <label>Label <input name="title" value="${esc(f.title)}" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Optional, e.g. Half term"></label>
@@ -1094,7 +1098,7 @@ function notesFor(kind, id){
 }
 
 // peek: a collapsed card, three at most; a tap opens the card. Nothing
-// posted: no column at all.
+// posted: nothing drawn. Always the last thing on the card.
 function notesHtml(kind, id, peek){
   const list = notesFor(kind, id), shown = peek ? list.slice(0, 3) : list;
   if(!list.length) return "";
@@ -1116,7 +1120,7 @@ function notesHtml(kind, id, peek){
 
 function noteFormHtml(kind, id){
   const key = kind + "|" + id, k = state.cmk[key] || "comment";
-  const hint = { comment:kind === "game" ? "Add a comment, e.g. can't go" : "Add a comment",
+  const hint = { comment:kind === "game" ? "Add a comment, e.g. running late" : "Add a comment",
                  question:"Ask everyone a question", alert:"Something everyone must see" }[k];
   return `<form class="cform" data-form="comment" data-kind="${kind}" data-id="${esc(id)}">
     <span class="seg">${Object.entries(NOTE_KINDS).map(([v, l]) =>
@@ -1162,6 +1166,19 @@ document.addEventListener("click", e => {
       }, b);
       break;
     }
+    case "not-going": {
+      const gid = b.dataset.game, seat = b.dataset.seat || null;
+      const t = seat && (state.data.tickets || []).find(x => x.game_id === gid && x.seat === seat);
+      if(seat && !confirm(`Give up your seat (${seatName(seat)})? It goes back to free.`)) break;
+      write("ng|" + gid, async () => {
+        const r = await rpc("ua_not_going_set", { p_game:gid, p_on:true, p_seat:seat, p_expect:t ? t.at : null });
+        if(r && r.ok === false) toast("Your seat changed just now. Here's the latest.");
+      }, b);
+      break;
+    }
+    case "not-going-undo":
+      write("ng|" + b.dataset.game, () => rpc("ua_not_going_set", { p_game:b.dataset.game, p_on:false }), b);
+      break;
     case "seat-remove":
       write(b.dataset.game + "|" + b.dataset.seat, () => rpc("ua_remove_seat", { p_game:b.dataset.game, p_seat:b.dataset.seat }), b);
       break;

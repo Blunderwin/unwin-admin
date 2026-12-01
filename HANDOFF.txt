@@ -60,7 +60,7 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
 
 ════════════════════════════════════════════════════════════
 §2  DATA MODEL
-KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, ua_comments, schema.sql
+KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diary, ua_comments, ua_not_going, schema.sql
 ════════════════════════════════════════════════════════════
 - ua_members: id, name (unique, any case), pin (unique), is_admin, feed_token
   (their calendar subscription's secret, §11 (Family Diary)), rank_dc and
@@ -90,7 +90,10 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
   or event deletes its comments), kind (comment | question | alert,
   default comment), body (1–500 characters), member_id, created_at. Not
   in schema.sql (§8 (SQL Files & Run Order)); see §13 (Comments).
-- RLS is on for all seven with no policies, and grants are revoked from
+- ua_not_going: game_id, member_id (together the primary key; deleting
+  the game or the member deletes it), created_at. Not in schema.sql;
+  see §4 (Arsenal Tickets).
+- RLS is on for all eight with no policies, and grants are revoked from
   anon and authenticated.
 
 ════════════════════════════════════════════════════════════
@@ -119,7 +122,7 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home gold, I'm going, goingHtml, notes column
+KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home gold, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -170,24 +173,37 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   between boxes, while typing), never under the header. The box does
   not save when you tap away from it: that would race Void and Clear on
   the same seat.
-- Game card. Left: the opponent's crest with an H/A badge, the
-  opponent, kick-off, tags for competition and Midweek/Weekend, who's
-  going (one line per seat kind: DC, GA, or Away from SEAT_KIND; void
-  seats left out), the seat tally, then I'm going. Right, only when
-  anything has been posted: the game's comments, questions and alerts
-  (§13 (Comments)); with nothing posted the left side takes the full
-  width (.gtop.solo). Collapsed, the right column shows the first three
-  and "+N more"; tapping either side opens the card, which shows all of
-  them, the post box and the seats below. On phones (520px and under) a
-  card with a notes column puts the crest above the opponent and gives
-  the column 42%; without one the crest stays beside it. Diary cards use
-  the same layout (§11 (Family Diary)).
+- Game card, top to bottom: the opponent's crest with an H/A badge
+  beside the opponent, kick-off, tags for competition and
+  Midweek/Weekend, who's going (one line per seat kind: DC, GA, or Away
+  from SEAT_KIND; void seats left out), a grey Not going line, the seat
+  tally, then I'm going and I'm not going. Opened, the seats follow.
+  Last, full width and only when anything has been posted: the game's
+  comments, questions and alerts (§13 (Comments)). Collapsed they show
+  the first three and "+N more"; tapping the card or them opens it,
+  showing all of them with the post box under them. Diary cards use the
+  same layout (§11 (Family Diary)).
+- History: until 1 Dec 2026 posted notes sat in a right-hand column
+  (38%, 42% on phones, where the crest then went above the opponent),
+  and the post box sat above the seats.
 - I'm going (goingHtml): one tap assigns the signed-in member to the
   first free seat in the card's seat order (DC before GA at home)
   through ua_set_seat with the usual p_expect, so if someone takes that
   seat first nothing is written and the app says so. Only on upcoming
   games with a free seat; if you already hold one it reads "You're in
   <seat>" instead.
+- I'm not going (goingHtml, ua_not_going_set): marks the signed-in
+  member out of an upcoming game (a row in ua_not_going). Shown on every
+  upcoming game, beside I'm going or beside "You're in <seat>". From a
+  seat it asks first, then frees the seat and marks you out in one call
+  (p_expect as for seats; ok:false and nothing written if the seat
+  changed). Marked out, the row reads "You're not going" with Undo.
+  Only you can mark yourself; repeat taps change nothing.
+- Not going line: names from ua_not_going_list (§7 (App Structure)),
+  grey, under the seat kinds, on upcoming and recent games. Anyone who
+  holds a seat in that game is left off it, so a seat always wins. The
+  row stays when someone is later given a seat, so if that seat is
+  cleared they show as not going again.
 - Competition: compOf matches the stored name against COMPS for a colour
   and a label: Premier League, Champions League, FA Cup, and League Cup
   (labelled "Carabao Cup"; the stored name is unchanged). The colour
@@ -265,7 +281,8 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
   comments), 5 events (delegated click/submit/keydown/input on data-act
   / data-form), 6 boot.
 - load calls ua_load, ua_comments (§13 (Comments)), ua_diary_provisional
-  (§11 (Family Diary)) and ua_stays (§14 (House Stays)) side by side and
+  (§11 (Family Diary)), ua_stays (§14 (House Stays)) and
+  ua_not_going_list (§4 (Arsenal Tickets)) side by side and
   stores the merged result. The last good copy is in localStorage (ua_cache), so
   the app opens offline with a banner; writes then fail with "No
   connection". If only one of the side calls fails, its previous copy
@@ -337,6 +354,9 @@ SQL change log (oldest first: date, label, objects):
   confirmed events now say STATUS:CONFIRMED); created ua_stay_save and
   ua_stays with their grants. ua_load, ua_diary_save, ua_diary_ics and
   ua_diary_feed unchanged.
+- 1 Dec 2026, not going: created table ua_not_going (RLS on, grants
+  revoked); created ua_not_going_set and ua_not_going_list with their
+  grants. ua_load and ua_set_seat unchanged.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -368,10 +388,10 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
   if one is added it must also rename them inside ua_diary.people.
 - Seat name order (rank_dc, rank_ga) can only be changed in the SQL
   editor; a new member needs ranks set there to move up the list.
-- ua_comments, ua_diary_provisional and ua_stays are separate calls only
-  because the live ua_load is ahead of schema.sql and hasn't been
-  re-read. Fold all three into ua_load when it is next rewritten (take
-  its live text with pg_get_functiondef first).
+- ua_comments, ua_diary_provisional, ua_stays and ua_not_going_list are
+  separate calls only because the live ua_load is ahead of schema.sql
+  and hasn't been re-read. Fold all four into ua_load when it is next
+  rewritten (take its live text with pg_get_functiondef first).
 
 ════════════════════════════════════════════════════════════
 §11  FAMILY DIARY
@@ -427,10 +447,11 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
   (Open Items)), and saving it bumps seq like any edit.
 - Event cards work like game cards (§4 (Arsenal Tickets)). Collapsed: a
   date tile (weekday, day, month, in London time), the title, start and
-  end time with the length, the Provisional tag and who's coming, plus
-  the notes column only when something has been posted. Tapping opens
-  the event's notes, who updated it, Add to calendar, Share link, Edit
-  and the post box (state.open, shared with games).
+  end time with the length, the Provisional tag and who's coming, then
+  along the bottom its comments, questions and alerts when anything has
+  been posted. Tapping opens the event's notes, who updated it, Add to
+  calendar, Share link and Edit, then all the comments and the post box
+  last (state.open, shared with games).
 - House stays are ua_diary rows too, with their own form, cards and
   visibility: §14 (House Stays).
 
@@ -487,10 +508,10 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
 
 ════════════════════════════════════════════════════════════
 §13  COMMENTS
-KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_comment_delete, p_kind, NOTE_KINDS, noteKind, notesFor, notesHtml, noteFormHtml, gnotes, peek, cm-kind, cm-del, state.cm, state.cmk, cmts, can't go, game card, diary event
+KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_comment_delete, p_kind, NOTE_KINDS, noteKind, notesFor, notesHtml, noteFormHtml, gnotes, peek, cm-kind, cm-del, state.cm, state.cmk, cmts, game card, diary event
 ════════════════════════════════════════════════════════════
 - Short notes on a game or a diary event in three kinds
-  (ua_comments.kind): comment ("can't go"), question ("who's driving?")
+  (ua_comments.kind): comment ("running late"), question ("who's driving?")
   and alert (something everyone must see). Each shows who wrote it and
   when. Anyone signed in can post; only the writer can delete. No
   editing: delete and post again. Questions have no answered state;
@@ -500,11 +521,11 @@ KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_com
 - Look: an alert is a red-tinted box with a 2px red rail and an Alert
   label; a question has a 2px --sea rail and a Question label; a
   comment is plain.
-- They sit in the card's right-hand column, which is left out while
+- They sit along the bottom of the card, full width, left out while
   nothing has been posted. Game and diary cards alike show the first
-  three until opened, then all of them with the post box under the card
-  (§4 (Arsenal Tickets), §11 (Family Diary)). On a house stay only the
-  people on it see them (§14 (House Stays)).
+  three until opened, then all of them with the post box under them,
+  below everything else (§4 (Arsenal Tickets), §11 (Family Diary)). On
+  a house stay only the people on it see them (§14 (House Stays)).
 - Post box (noteFormHtml): a Comment / Question / Alert switch, the
   text, Post. The chosen kind lives in state.cmk and resets to comment
   after a post.
@@ -519,7 +540,7 @@ KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_com
 
 ════════════════════════════════════════════════════════════
 §14  HOUSE STAYS
-KEYWORDS: stays, house, Oxwich, Virginia Water, block out, booking, ua_stays, ua_stay_save, place, staying, PLACES, all-day, VALUE=DATE, TRANSP, clash, stayHtml, stayFormHtml, newStay, stayDays, findStay, Also
+KEYWORDS: stays, house, Oxwich, Virginia Water, block out, booking, ua_stays, ua_stay_save, place, staying, PLACES, all-day, VALUE=DATE, TRANSP, clash, stayHtml, stayFormHtml, newStay, stayDays, findStay, Also, Informed
 ════════════════════════════════════════════════════════════
 - Blocks out whole days at a family house: Oxwich or Virginia Water.
   PLACES in index.html mirrors the check in ua_stay_save and the
@@ -528,8 +549,9 @@ KEYWORDS: stays, house, Oxwich, Virginia Water, block out, booking, ua_stays, ua
 - A stay is a ua_diary row with place set, so it uses the existing
   calendar links, comments and delete (§11 (Family Diary)). staying is
   who's at the house; people is staying plus anyone else it should
-  reach ("Also"), and is what the feeds and visibility match on. Stays
-  are never provisional.
+  reach ("Informed" on the card and form; "also" in the code), and is
+  what the feeds and visibility match on. Stays are never provisional.
+  History: Informed was labelled Also until 1 Dec 2026.
 - Dates: first and last day, inclusive, as London dates, 1 to 60 days.
   Stored as starts_at = London midnight of the first day and minutes =
   days × 1440. In the calendar it is an all-day event (VALUE=DATE, end
@@ -551,6 +573,7 @@ KEYWORDS: stays, house, Oxwich, Virginia Water, block out, booking, ua_stays, ua
   On a device where ua_stays has never loaded, they show as plain events.
 - Cards: as event cards (§11 (Family Diary)) with a sea rail and date
   tile. Collapsed: the house (and label), the date range and length,
-  then Staying and Also lines. Opening shows the notes and who updated
-  it; for the people on it also the calendar buttons, Edit and the post
-  box, and for anyone else a line saying only they can change it.
+  then Staying and Informed lines. Opening shows the notes and who
+  updated it; for the people on it also the calendar buttons and Edit,
+  then the comments and the post box at the bottom; for anyone else a
+  line saying only they can change it.
