@@ -539,7 +539,7 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
 
 ════════════════════════════════════════════════════════════
 §12  LOOK & FEEL
-KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chrome, --wash, --disp, --body, --mono, Caudex, Nunito, Google Fonts, --gold, --c-pl, --c-ucl, --c-fa, --c-lc, --r, --r-sm, rail, hairline, shadow, tabs, chrome bar, tag, theme-color, hover, reduced motion
+KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chrome, --wash, --disp, --body, --mono, Caudex, Nunito, Google Fonts, --gold, --c-pl, --c-ucl, --c-fa, --c-lc, --r, --r-sm, rail, hairline, shadow, tabs, chrome bar, tag, theme-color, hover, reduced motion, chevron, ghead, aria-expanded, open card
 ════════════════════════════════════════════════════════════
 - Style: flat and quiet. No gradients, glows, textures or blur, except
   the light blur behind the account sheet. Hierarchy comes from
@@ -579,6 +579,11 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
   kick-off is TBC (§5 (Fixture Feed)).
 - Past cards are faded to .7 and return to full strength while a field
   in them has focus, so the name dropdown isn't hidden by the next card.
+- Cards that open on tap (games, diary events, house stays) show a
+  chevron in a round --wash button at the right of the header, drawn by
+  .ghead::after. It points down when the card is closed and flips up
+  when aria-expanded is true. It is CSS only, so any new card built on
+  .ghead gets it for free.
 - Tags are tinted, not filled: the competition colour at 12% with that
   colour as text; Weekend and Midweek are neutral, Midweek with a flat
   gold dot. The broadcaster tag is the one outlined tag: ink text and a
