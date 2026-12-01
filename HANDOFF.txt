@@ -242,10 +242,12 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   (Look & Feel)).
   Weekend means Saturday or Sunday in London (isWeekend); every other
   day is tagged Midweek.
-- Broadcaster: an outlined tag after the competition. TNT on every
-  Champions League game (set in the app, so manual games get it too);
-  otherwise ua_games.tv from the feed (§5 (Fixture Feed)). No tag when
-  none is named.
+- Broadcaster: a tag after the competition. TNT on every Champions
+  League game (set in the app, so manual games get it too); otherwise
+  ua_games.tv from the feed (§5 (Fixture Feed)). With none named, an
+  upcoming non-TBC Premier League game from the feed gets "Not on TV"
+  (the Sat 15:00 blackout); cup, manual and past games get no tag, and
+  neither does any game while the tv data is empty (failed call).
 - Crests: CRESTS in index.html maps an ESPN team id to the names that
   team goes by, squashed by crestKey (accents, FC/AFC and punctuation
   dropped), so feed names and hand-typed ones ("Spurs", "Man Utd") both
@@ -586,8 +588,10 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
   .ghead gets it for free.
 - Tags are tinted, not filled: the competition colour at 12% with that
   colour as text; Weekend and Midweek are neutral, Midweek with a flat
-  gold dot. The broadcaster tag is the one outlined tag: ink text and a
-  --line2 ring.
+  gold dot. Broadcaster tags are filled: Sky in --tv-sky with white
+  text, TNT in --ink with --card text (flips in dark mode); any other
+  name stays outlined (ink text, --line2 ring). Not on TV is --alert at
+  12% with --alert-ink text (lighter in dark mode for contrast).
 - The venue colours the card: red (--red) for home, yellow (--gold) for
   away, as the H/A badge, a faint wash, a hairline and the seat-kind
   labels. History: until 1 Dec 2026 home was gold and away was plain

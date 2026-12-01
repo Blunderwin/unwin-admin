@@ -23,7 +23,7 @@
   --red:#c8102e; --sea:#1f6f8b; --acc:var(--red); --on-acc:#fff;
   --ok:#2f7d4f; --warn:#b7791f; --bad:#b3261e; --void:#8a8f98;
   --plum:#6a4c93; --tile:#f1efea;
-  --gold:#e8b52c; --gold-ink:#8a6200; --alert:#d50f25;
+  --gold:#e8b52c; --gold-ink:#8a6200; --alert:#d50f25; --alert-ink:#d50f25; --tv-sky:#0a7cc4;
   --c-pl:#5b2a86; --c-ucl:#1d46a0; --c-fa:#a35a1f; --c-lc:#2f8a3e; --c-other:#8a8f98;
   --chrome:#1c1d1f; --on-chrome:#f6f5f2;
   --shadow:0 1px 3px rgba(28,29,31,.06);
@@ -39,7 +39,7 @@
     --line:rgba(236,236,236,.09); --line2:rgba(236,236,236,.2); --wash:rgba(236,236,236,.04);
     --red:#e0485c; --sea:#4fa3c0; --ok:#5fb27f; --warn:#d9a13a; --bad:#e0645a; --void:#7d828a; --on-acc:#111214;
     --plum:#b39ddb; --tile:#e8e8ea;
-    --gold:#f0c04a; --gold-ink:#f0c04a;
+    --gold:#f0c04a; --gold-ink:#f0c04a; --alert-ink:#ff6b78; --tv-sky:#2f95dc;
     --c-pl:#b48be0; --c-ucl:#7aa2ff; --c-fa:#e0a46a; --c-lc:#6cc77b; --c-other:#7d828a;
     --chrome:#1a1b1e; --on-chrome:#ececec;
     --shadow:0 1px 3px rgba(0,0,0,.45);
@@ -119,6 +119,9 @@ input::-webkit-date-and-time-value{text-align:left}
 .game.tbc{background:color-mix(in srgb,var(--sea) 6%,var(--card));border:1px dashed color-mix(in srgb,var(--sea) 60%,transparent)}
 .tag.tbc{background:color-mix(in srgb,var(--sea) 14%,var(--card));color:var(--sea)}
 .tag.tv{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.tag.tv.sky{background:var(--tv-sky);color:#fff;box-shadow:none}
+.tag.tv.tnt{background:var(--ink);color:var(--card);box-shadow:none}
+.tag.notv{background:color-mix(in srgb,var(--alert) 12%,var(--card));color:var(--alert-ink)}
 .game.past:focus-within{opacity:1}
 .gleft{display:grid;align-content:start;min-width:0}
 .gquick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 16px 81px}
@@ -632,6 +635,8 @@ function gameHtml(g, seats, isPast){
   const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open, outRow);
   const tbc = !isPast && isTbc(g.id);
   const tv = comp.k === "ucl" ? "TNT" : state.data?.tv?.[g.id];
+  const tvk = tv === "Sky" ? " sky" : tv === "TNT" ? " tnt" : "";
+  const notv = !tv && !isPast && !tbc && comp.k === "pl" && g.source !== "manual" && Object.keys(state.data?.tv || {}).length > 0;
   return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : g.venue === "A" ? " away" : ""}${tbc ? " tbc" : ""}${isPast ? " past" : ""}">
   <div class="gtop">
     <div class="gleft">
@@ -640,7 +645,7 @@ function gameHtml(g, seats, isPast){
           <span class="gmain">
             <span class="opp">${esc(g.opponent)}</span>
             <span class="when">${esc(fmtKick(g.kickoff))}</span>
-            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}${tv ? `<span class="tag tv">${esc(tv)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag tbc">TBC</span>` : ""}</span>
+            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}${tv ? `<span class="tag tv${tvk}">${esc(tv)}</span>` : notv ? `<span class="tag notv">Not on TV</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag tbc">TBC</span>` : ""}</span>
             ${names ? `<span class="goers">${names}</span>` : ""}
             ${flags}
             ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}
