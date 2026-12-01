@@ -108,8 +108,21 @@ export function toGame(ev){
       competition: comp ? comp[0] : null,
       title: summary,
       location: unescape(ev.LOCATION?.value).trim() || null
-    }
+    },
+    tv: /watch live on/i.test(desc)
   };
+}
+
+// A Premier League kick-off is TBC while its TV pick is still to come:
+// no broadcaster named, and later than the last game that names one.
+// Sat 15:00 games inside that window never name one (UK blackout), so
+// the horizon, not the missing line, is what marks a game TBC.
+export function markTbc(rows, tv){
+  const isPl = r => r.competition === "Premier League";
+  const horizon = Math.max(...rows.filter(r => isPl(r) && tv.has(r.id)).map(r => Date.parse(r.kickoff)));
+  const known = Number.isFinite(horizon);
+  for(const r of rows) r.tbc = known && isPl(r) && !tv.has(r.id) && Date.parse(r.kickoff) > horizon;
+  return known ? new Date(horizon).toISOString() : null;
 }
 
 async function main(){
@@ -135,15 +148,16 @@ async function main(){
   const events = parseIcs(text);
   if(!events.length) throw new Error("calendar feed has no events: has the subscription lapsed?");
 
-  const byId = new Map();
+  const byId = new Map(), tv = new Set();
   const skipped = [];
   for(const ev of events){
     const r = toGame(ev);
-    if(r.row) byId.set(r.row.id, r.row);
+    if(r.row){ byId.set(r.row.id, r.row); r.tv ? tv.add(r.row.id) : tv.delete(r.row.id); }
     else if(!r.quiet) skipped.push(r);
   }
   const rows = [...byId.values()];
   if(!rows.length) throw new Error("no event in the feed could be read: has its title format changed?");
+  const horizon = markTbc(rows, tv);
 
   const runStart = new Date().toISOString();
   await sb("ua_games?on_conflict=id", {
@@ -159,6 +173,8 @@ async function main(){
   const gone = await goneRes.json();
 
   console.log(`Feed: ${events.length} events, ${rows.length} games upserted, ${gone.length} future games no longer in the feed.`);
+  if(horizon) console.log(`TV picks announced up to ${horizon}: ${rows.filter(r => r.tbc).length} Premier League games TBC.`);
+  else console.log("::warning::No Premier League game names a broadcaster, so none is marked TBC.");
   for(const g of gone) console.log(`::warning::No longer in Arsenal's calendar: ${g.title || g.opponent} (${g.kickoff})`);
   for(const s of skipped) console.log(`::warning::Skipped "${s.summary}": ${s.skip}`);
 }

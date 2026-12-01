@@ -97,6 +97,9 @@ button,a{cursor:pointer;touch-action:manipulation}
 .form{display:grid;gap:12px;margin:12px 0}
 .form label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .form h2{margin:0 0 2px;font:700 22px/1.2 var(--disp)}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sub{display:grid;gap:10px;justify-items:start;margin:0 0 12px}
+.sub p{margin:0}
 .form strong{font:700 18px/1.25 var(--disp)}
 .login{margin-top:40px;padding:24px 20px;box-shadow:inset 0 3px 0 var(--acc),var(--shadow)}
 .login input[name=pin]{font:700 28px/1 var(--mono);letter-spacing:.5em;text-align:center;padding-left:.5em}
@@ -112,6 +115,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .c-pl{--comp:var(--c-pl)} .c-ucl{--comp:var(--c-ucl)} .c-fa{--comp:var(--c-fa)} .c-lc{--comp:var(--c-lc)}
 .game.home{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .game.past{opacity:.7}
+.game.tbc{border-style:dashed}
 .game.past:focus-within{opacity:1}
 .gleft{display:grid;align-content:start;min-width:0}
 .gquick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 16px 81px}
@@ -457,7 +461,7 @@ const state = {
   data: LS.json(K.cache, null), at: LS.get(K.cacheAt),
   tab: ["oxwich","diary"].includes(LS.get(K.tab)) ? LS.get(K.tab) : "tickets",
   offline: false, loading: false,
-  open: new Set(), showPast: false, addingGame: false, extraFor: null, showPastDia: false, draft: null,
+  open: new Set(), showPast: false, addingGame: false, extraFor: null, showPastDia: false, showSub: false, draft: null,
   filter: "all", q: "", editing: null,
   busy: new Set(), sheet: false, roster: null, newCode: null, cm: {}, cmk: {}
 };
@@ -469,8 +473,9 @@ async function load(){
   state.loading = true;
   try{
     const side = fn => rpc(fn, {}).catch(e => { if(e.code === "P0003") throw e; return null; });
-    const [d, cm, pv, st, ng, sp] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list"), side("ua_seat_pref")]);
+    const [d, cm, pv, st, ng, sp, tb] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list"), side("ua_seat_pref"), side("ua_games_tbc")]);
     d.comments = cm || state.data?.comments || [];
+    d.tbc = tb || state.data?.tbc || [];
     d.provisional = pv || state.data?.provisional || [];
     d.stays = st || state.data?.stays || [];
     d.not_going = ng || state.data?.not_going || [];
@@ -586,6 +591,8 @@ function addGameHtml(){
   </form>`;
 }
 
+const isTbc = id => (state.data?.tbc || []).includes(id);
+
 function gameHtml(g, seats, isPast){
   const keys = seatKeys(g, seats);
   const count = s => keys.filter(k => (seats[k]?.status || "free") === s).length;
@@ -605,7 +612,8 @@ function gameHtml(g, seats, isPast){
     g.override && `<span class="flag">Seat layout set by hand</span>`
   ].filter(Boolean).join("");
   const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open);
-  return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${isPast ? " past" : ""}">
+  const tbc = !isPast && isTbc(g.id);
+  return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${tbc ? " tbc" : ""}${isPast ? " past" : ""}">
   <div class="gtop">
     <div class="gleft">
         <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
@@ -613,7 +621,7 @@ function gameHtml(g, seats, isPast){
           <span class="gmain">
             <span class="opp">${esc(g.opponent)}</span>
             <span class="when">${esc(fmtKick(g.kickoff))}</span>
-            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span></span>
+            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag prov">TBC</span>` : ""}</span>
             ${names || out ? `<span class="goers">${names}${out ? `<span class="names out"><span class="kind">Not going</span>${out}</span>` : ""}</span>` : ""}
             ${flags}
             ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}
@@ -877,6 +885,7 @@ const endOf = e => new Date(new Date(e.starts).getTime() + e.minutes * 60000).to
 
 // House stays: whole London days. Mirrors the check in ua_stay_save().
 const PLACES = ["Oxwich", "Virginia Water"];
+const DOG = "The dog";
 const findStay = id => (state.data?.stays || []).find(s => s.id === id);
 const addDays = (date, n) => new Date(Date.parse(date + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const fmtDay = date => new Intl.DateTimeFormat("en-GB",{ timeZone:"UTC", weekday:"short", day:"numeric", month:"short" }).format(new Date(date + "T00:00:00Z"));
@@ -887,17 +896,24 @@ function stayDays(s){
 const stayTitle = s => s.title === s.place ? s.place : s.place + ": " + s.title;
 const stayWhen = s => { const d = stayDays(s); return fmtDay(d.first) + (d.n > 1 ? " – " + fmtDay(d.last) : ""); };
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+function dogWhere(){
+  const today = londonParts(Date.now()).date;
+  const next = (state.data?.stays || []).filter(s => s.dog).map(s => ({ s, d:stayDays(s) }))
+    .filter(x => x.d.last >= today).sort((a,b) => a.d.first.localeCompare(b.d.first))[0];
+  if(!next) return "";
+  return next.d.first <= today ? `${DOG} is at ${next.s.place} until ${fmtDay(next.d.last)}.` : `${DOG} is next at ${next.s.place}, ${stayWhen(next.s)}.`;
+}
 
 function newStay(s){
   if(s){
     const d = stayDays(s), st = s.staying || [];
     return { kind:"stay", id:s.id, expect:s.at, place:s.place, title:s.title === s.place ? "" : s.title,
              first:d.first, last:d.last, staying:[...st], also:(s.people || []).filter(n => !st.some(x => sameName(x, n))),
-             notes:s.notes || "" };
+             notes:s.notes || "", dog:!!s.dog };
   }
   const today = londonParts(Date.now()).date;
   return { kind:"stay", id:null, expect:null, place:PLACES[0], title:"", first:today, last:addDays(today, 2),
-           staying:[state.me.name], also:[], notes:"" };
+           staying:[state.me.name], also:[], notes:"", dog:false };
 }
 
 function uniqNames(list){
@@ -925,12 +941,16 @@ function diaryHtml(){
   const live = e => new Date(endOf(e)).getTime() > now;
   const up = all.filter(live), past = all.filter(e => !live(e)).reverse();
   const card = (e, isPast) => e.stay ? stayHtml(e, isPast) : eventHtml(e, isPast);
-  const feed = state.data.feed;
+  const feed = state.data.feed, dog = dogWhere();
   let h = `<div class="bar">
-      ${feed ? `<a class="btn sm" href="${esc(feedUrl(feed, "webcal"))}">Subscribe on this phone</a>` : `<span></span>`}
+      ${feed ? `<button class="linkbtn" data-act="dia-sub" aria-expanded="${state.showSub}">Phone calendar ${state.showSub ? "▴" : "▾"}</button>` : `<span></span>`}
       ${state.draft ? "" : `<span class="acts"><button class="btn sm" data-act="stay-new">+ House stay</button><button class="btn sm" data-act="dia-new">+ New event</button></span>`}
-    </div>
-    <p class="mute small">Subscribing puts every event you're on into your phone's calendar and keeps it up to date, so you don't need “Add to calendar” as well (that would show it twice). You only see events you're on or added. House stays show for everyone; only the people on one get it on their phone.</p>`;
+    </div>`;
+  if(dog) h += `<p class="small">${esc(dog)}</p>`;
+  if(feed && state.showSub) h += `<div class="card sub">
+      <p class="mute small">Subscribing puts every event you're on into your phone's calendar and keeps it up to date, so you don't need “Add to calendar” as well (that would show it twice). You only see events you're on or added. House stays show for everyone; only the people on one get it on their phone.</p>
+      <a class="btn sm primary" href="${esc(feedUrl(feed, "webcal"))}">Subscribe on this phone</a>
+    </div>`;
   if(state.draft) h += state.draft.kind === "stay" ? stayFormHtml() : diaryFormHtml();
   h += up.length ? up.map(e => card(e, false)).join("") : `<p class="empty">Nothing coming up.</p>`;
   if(past.length){
@@ -984,6 +1004,7 @@ function stayHtml(s, isPast){
       <span class="gmain">
         <span class="opp">${esc(stayTitle(s))}</span>
         <span class="when">${esc(stayWhen(s))} · ${esc(dur(d.n * 1440))}</span>
+        ${s.dog ? `<span class="tags"><span class="tag comp">${esc(DOG)}</span></span>` : ""}
         <span class="goers">
           <span class="names"><span class="kind">Staying</span>${staying.map(esc).join(", ")}</span>
           ${also.length ? `<span class="names"><span class="kind">Informed</span>${also.map(esc).join(", ")}</span>` : ""}
@@ -1014,7 +1035,7 @@ function stayFormHtml(){
     return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-act="dia-person" data-list="${list}" data-name="${esc(n)}">${esc(n)}</button>`;
   }).join("");
   return `<form id="diaform" class="card form" data-form="stay">
-    <h2>${f.id ? "Edit stay" : "Book a house"}</h2>
+    <div class="fhead"><h2>${f.id ? "Edit stay" : "Book a house"}</h2><button type="button" class="btn sm ghost" data-act="dia-cancel">Cancel</button></div>
     <div class="flabel">Where</div>
     <div class="pick">${PLACES.map(p => `<button type="button" class="${f.place === p ? "on" : ""}" aria-pressed="${f.place === p}" data-act="stay-place" data-place="${esc(p)}">${esc(p)}</button>`).join("")}</div>
     <div class="row2">
@@ -1023,11 +1044,12 @@ function stayFormHtml(){
     </div>
     <div class="flabel">Who's staying</div>
     <div class="pick">${pick("staying", staying, names)}</div>
+    <div class="pick"><button type="button" class="${f.dog ? "on" : ""}" aria-pressed="${!!f.dog}" data-act="stay-dog">${esc(DOG)}'s coming</button></div>
     <div class="flabel">Informed (it goes in their diary too)</div>
     <div class="pick">${pick("also", also, names.filter(n => !staying.has(n.toLowerCase())))}</div>
     <span class="flag">Everyone sees the stay here. Only the people on it get it on their phone, and only they can change it.</span>
     <label>Label <input name="title" value="${esc(f.title)}" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Optional, e.g. Half term"></label>
-    <label>Notes <textarea name="notes" rows="3" maxlength="2000" placeholder="Rooms, keys, who's bringing the dog…">${esc(f.notes)}</textarea></label>
+    <label>Notes <textarea name="notes" rows="3" maxlength="2000" placeholder="Rooms, keys, who's driving…">${esc(f.notes)}</textarea></label>
     <span class="acts">
       <button class="btn primary">${f.id ? "Save changes" : "Book it"}</button>
       <button type="button" class="btn ghost" data-act="dia-cancel">Cancel</button>
@@ -1042,7 +1064,7 @@ function diaryFormHtml(){
   const chosen = new Set(f.people.map(n => n.toLowerCase()));
   const mins = DURATIONS.includes(+f.minutes) ? DURATIONS : [...DURATIONS, +f.minutes].sort((a,b) => a - b);
   return `<form id="diaform" class="card form" data-form="diary">
-    <h2>${f.id ? "Edit event" : "New event"}</h2>
+    <div class="fhead"><h2>${f.id ? "Edit event" : "New event"}</h2><button type="button" class="btn sm ghost" data-act="dia-cancel">Cancel</button></div>
     <label>What <input name="title" value="${esc(f.title)}" maxlength="80" required autocomplete="off" autocapitalize="sentences" placeholder="e.g. Dinner for six"></label>
     <div class="row2">
       <label>Date <input type="date" name="date" value="${esc(f.date)}" required></label>
@@ -1216,6 +1238,7 @@ document.addEventListener("click", e => {
     }
     case "dia-cancel": state.draft = null; render(); break;
     case "dia-past": state.showPastDia = !state.showPastDia; render(); break;
+    case "dia-sub": state.showSub = !state.showSub; render(); break;
     case "dia-person": {
       const f = state.draft, n = b.dataset.name, list = f?.[b.dataset.list || "people"];
       if(!list) break;
@@ -1236,6 +1259,7 @@ document.addEventListener("click", e => {
       break;
     }
     case "stay-place": if(state.draft){ state.draft.place = b.dataset.place; redrawForm(); } break;
+    case "stay-dog": if(state.draft){ state.draft.dog = !state.draft.dog; redrawForm(); } break;
     case "stay-share": { const s = findStay(id); if(s) shareEvent(s, stayTitle(s), stayWhen(s)); break; }
     case "stay-del": {
       const s = findStay(id);
@@ -1355,10 +1379,16 @@ document.addEventListener("submit", e => {
         return s.id !== d.id && s.place === d.place && x.first <= d.last && x.last >= d.first;
       });
       if(clash.length && !confirm(`${d.place} is already booked then: ${clash.map(s => `${(s.staying || []).join(", ")}, ${stayWhen(s)}`).join("; ")}. Book anyway?`)) break;
+      const dogClash = d.dog ? (state.data.stays || []).filter(s => {
+        const x = stayDays(s);
+        return s.id !== d.id && s.dog && x.first <= d.last && x.last >= d.first;
+      }) : [];
+      if(dogClash.length && !confirm(`${DOG} is already down for ${dogClash.map(s => `${s.place}, ${stayWhen(s)}`).join("; ")}. Save anyway?`)) break;
       const ev = d.id ? findStay(d.id) : null;
       write("dia|" + (d.id || "stay"), async () => {
         const r = await rpc("ua_stay_save", { p_id:d.id, p_place:d.place, p_title:d.title || null, p_first:d.first, p_last:d.last,
-          p_staying:d.staying, p_also:d.also, p_notes:d.notes || null, p_expect:d.retake ? (ev ? ev.at : null) : d.expect });
+          p_staying:d.staying, p_also:d.also, p_notes:d.notes || null, p_expect:d.retake ? (ev ? ev.at : null) : d.expect,
+          p_dog:!!d.dog });
         if(r && r.ok === false){
           d.retake = true;
           toast("Someone else changed this stay just now. Your version is still here: save again to keep it.");
