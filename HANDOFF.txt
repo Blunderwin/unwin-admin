@@ -611,11 +611,14 @@ KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_com
   answers are comments.
 - Order (notesFor): alerts first, then questions and comments together,
   oldest first. Rows or caches without a kind count as comments.
-- Look: an alert is a red-tinted box with a 2px red rail and an Alert
-  label; a question has a 2px --sea rail and a Question label; a
-  comment is plain. Each note is one line, wrapping to more only for
-  long text: the kind label, the text, then who and when pushed right.
-  Collapsed cards cut each note at two lines. On games a grey Not going
+- Look: an alert is a solid --alert (bright red, same in both themes)
+  box, white text, with a white round "!" before the Alert label, so it
+  can't be mistaken for a home game's red wash. A question has a 2px
+  --sea rail and a Question label; a comment is plain. Each note is a
+  small grid: kind label, then the text, with who and when on its own
+  line under the text (it used to sit pushed right and wrapped
+  raggedly on phones). Collapsed cards cut each note at two lines. On
+  games a grey Not going
   line comes first (§4 (Arsenal Tickets)).
 - They sit along the bottom of the card, full width, left out while
   nothing has been posted. Game and diary cards alike show the first
