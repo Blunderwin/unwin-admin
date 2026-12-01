@@ -115,7 +115,9 @@ input::-webkit-date-and-time-value{text-align:left}
 .c-pl{--comp:var(--c-pl)} .c-ucl{--comp:var(--c-ucl)} .c-fa{--comp:var(--c-fa)} .c-lc{--comp:var(--c-lc)}
 .game.home{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .game.past{opacity:.7}
-.game.tbc{border-style:dashed}
+.game.tbc{background:color-mix(in srgb,var(--sea) 6%,var(--card));border:1px dashed color-mix(in srgb,var(--sea) 60%,transparent)}
+.game.home.tbc{background:color-mix(in srgb,var(--gold) 6%,var(--card))}
+.tag.tbc{background:color-mix(in srgb,var(--sea) 14%,var(--card));color:var(--sea)}
 .game.past:focus-within{opacity:1}
 .gleft{display:grid;align-content:start;min-width:0}
 .gquick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 16px 81px}
@@ -143,7 +145,6 @@ input::-webkit-date-and-time-value{text-align:left}
 .names{display:flex;align-items:baseline;gap:8px;font-size:13.5px;overflow-wrap:anywhere}
 .names .kind{flex:none;min-width:3.6em;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
 .home .names .kind{color:var(--gold-ink)}
-.names.out,.names.out .kind{color:var(--mute)}
 .flag{font-size:12px;color:var(--mute)}
 .flag.bad{color:var(--bad);font-weight:600}
 .tally{margin-top:4px;font-size:12.5px;color:var(--mute)}
@@ -164,18 +165,20 @@ input::-webkit-date-and-time-value{text-align:left}
 .opt:last-child{border-bottom:0}
 .opt:active{background:var(--wash)}
 .opt.add{color:var(--acc);font-weight:600}
-.gnotes{display:grid;align-content:start;gap:10px;min-width:0;padding:12px 16px 14px 19px;border-top:1px solid var(--line)}
+.gnotes{display:grid;align-content:start;gap:6px;min-width:0;padding:10px 16px 12px 19px;border-top:1px solid var(--line)}
 .gnotes + .cmts{border-top:0;padding-top:0}
 .gnotes.peek{cursor:pointer}
-.note{display:grid;gap:2px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.note{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
 .note.k-question{padding-left:8px;box-shadow:inset 2px 0 0 var(--sea)}
-.note.k-alert{padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--bad) 9%,var(--card));box-shadow:inset 2px 0 0 var(--bad)}
-.nk{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.note.k-alert{padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--bad) 9%,var(--card));box-shadow:inset 2px 0 0 var(--bad)}
+.note.k-out{color:var(--mute)}
+.nk{flex:none;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .k-question .nk{color:var(--sea)}
 .k-alert .nk{color:var(--bad)}
-.peek .nbody{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.nby{font-size:11px;color:var(--mute)}
-.note .btn{justify-self:start;margin-left:-12px}
+.nbody{flex:1 1 12em;min-width:0}
+.peek .nbody{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nby{flex:none;margin-left:auto;font-size:11px;color:var(--mute)}
+.note .btn{flex:none;margin:-12px -12px -12px 0}
 .more{font-size:12px;font-weight:700;color:var(--acc)}
 @media (max-width:520px){
   .seat{grid-template-columns:52px 1fr}
@@ -220,6 +223,8 @@ input::-webkit-date-and-time-value{text-align:left}
 .dtile{flex:none;width:52px;display:grid;justify-items:center;align-content:start;gap:3px;padding:8px 0 9px;border-radius:var(--r-sm);
        background:color-mix(in srgb,var(--comp) 10%,var(--card));color:var(--comp);font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.08em;text-transform:uppercase}
 .dtile b{font:700 26px/1 var(--disp);color:var(--ink);letter-spacing:0}
+.dtile.span{width:auto;min-width:52px;padding:8px 7px 9px;white-space:nowrap}
+.dtile.span b{font-size:20px}
 .notes{margin:6px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .flabel{font-size:12.5px;font-weight:600;color:var(--mute)}
@@ -611,7 +616,8 @@ function gameHtml(g, seats, isPast){
     g.source === "manual" && `<span class="flag">Added by hand</span>`,
     g.override && `<span class="flag">Seat layout set by hand</span>`
   ].filter(Boolean).join("");
-  const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open);
+  const outRow = out ? `<div class="note k-out"><span class="nk">Not going</span><span class="nbody">${out}</span></div>` : "";
+  const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open, outRow);
   const tbc = !isPast && isTbc(g.id);
   return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${tbc ? " tbc" : ""}${isPast ? " past" : ""}">
   <div class="gtop">
@@ -621,8 +627,8 @@ function gameHtml(g, seats, isPast){
           <span class="gmain">
             <span class="opp">${esc(g.opponent)}</span>
             <span class="when">${esc(fmtKick(g.kickoff))}</span>
-            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag prov">TBC</span>` : ""}</span>
-            ${names || out ? `<span class="goers">${names}${out ? `<span class="names out"><span class="kind">Not going</span>${out}</span>` : ""}</span>` : ""}
+            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag tbc">TBC</span>` : ""}</span>
+            ${names ? `<span class="goers">${names}</span>` : ""}
             ${flags}
             ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}
           </span>
@@ -882,6 +888,14 @@ async function loadRoster(){
 const DURATIONS = [30,60,90,120,150,180,210,240,300,360,480,600,720,1440,2880,4320];
 const findEvent = id => (state.data?.diary || []).find(e => e.id === id);
 const endOf = e => new Date(new Date(e.starts).getTime() + e.minutes * 60000).toISOString();
+const dayParts = date => Object.fromEntries(new Intl.DateTimeFormat("en-GB",{ timeZone:"UTC", weekday:"short", day:"numeric", month:"short" })
+  .formatToParts(new Date(date + "T00:00:00Z")).map(x => [x.type, x.value]));
+function dateTile(first, last){
+  const a = dayParts(first);
+  if(!last || last === first) return `<span class="dtile">${esc(a.weekday)}<b>${esc(a.day)}</b>${esc(a.month)}</span>`;
+  const b = dayParts(last);
+  return `<span class="dtile span">${esc(a.weekday)}–${esc(b.weekday)}<b>${esc(a.day)}–${esc(b.day)}</b>${esc(a.month === b.month ? a.month : a.month + "–" + b.month)}</span>`;
+}
 
 // House stays: whole London days. Mirrors the check in ua_stay_save().
 const PLACES = ["Oxwich", "Virginia Water"];
@@ -964,12 +978,13 @@ function eventHtml(e, isPast){
   const end = endOf(e);
   const sameDay = londonParts(new Date(e.starts).getTime()).date === londonParts(new Date(end).getTime()).date;
   const people = e.people || [];
-  const [day, mon] = fmtShort(e.starts).split(" ");
+  const first = londonParts(new Date(e.starts).getTime()).date;
+  const last = e.minutes >= 1440 ? londonParts(new Date(end).getTime() - 60000).date : first;
   const prov = isProv(e.id), open = state.open.has(e.id), notes = notesHtml("event", e.id, !open);
   return `<section class="game ev${prov ? " prov" : ""}${isPast ? " past" : ""}">
   <div class="gtop">
     <button class="ghead" data-act="toggle" data-id="${esc(e.id)}" aria-expanded="${open}">
-      <span class="dtile">${esc(fmtDow(e.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
+      ${dateTile(first, last)}
       <span class="gmain">
         <span class="opp">${esc(e.title)}</span>
         <span class="when">${esc(fmtTime(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
@@ -995,12 +1010,11 @@ function eventHtml(e, isPast){
 function stayHtml(s, isPast){
   const d = stayDays(s), staying = s.staying || [];
   const also = (s.people || []).filter(n => !staying.some(x => sameName(x, n)));
-  const [day, mon] = fmtShort(s.starts).split(" ");
   const open = state.open.has(s.id), notes = s.mine ? notesHtml("event", s.id, !open) : "";
   return `<section class="game ev stay${isPast ? " past" : ""}">
   <div class="gtop">
     <button class="ghead" data-act="toggle" data-id="${esc(s.id)}" aria-expanded="${open}">
-      <span class="dtile">${esc(fmtDow(s.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
+      ${dateTile(d.first, d.last)}
       <span class="gmain">
         <span class="opp">${esc(stayTitle(s))}</span>
         <span class="when">${esc(stayWhen(s))} · ${esc(dur(d.n * 1440))}</span>
@@ -1121,11 +1135,12 @@ function notesFor(kind, id){
     .sort((a,b) => (noteKind(b) === "alert") - (noteKind(a) === "alert") || new Date(a.at) - new Date(b.at));
 }
 
-// peek: a collapsed card, three at most; a tap opens the card. Nothing
-// posted: nothing drawn. Always the last thing on the card.
-function notesHtml(kind, id, peek){
+// peek: a collapsed card, three at most; a tap opens the card. lead (a
+// game's Not going line) goes first and isn't counted. Nothing to show:
+// nothing drawn. Always the last thing on the card.
+function notesHtml(kind, id, peek, lead = ""){
   const list = notesFor(kind, id), shown = peek ? list.slice(0, 3) : list;
-  if(!list.length) return "";
+  if(!list.length && !lead) return "";
   const rows = shown.map(c => {
     const k = noteKind(c);
     return `<div class="note k-${k}">
@@ -1137,7 +1152,7 @@ function notesHtml(kind, id, peek){
   }).join("");
   const more = list.length - shown.length;
   return `<div class="gnotes${peek ? " peek" : ""}"${peek ? ` data-act="toggle" data-id="${esc(id)}"` : ""}>
-    ${rows}
+    ${lead}${rows}
     ${more ? `<span class="more">+${more} more</span>` : ""}
   </div>`;
 }

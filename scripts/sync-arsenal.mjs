@@ -175,6 +175,8 @@ async function main(){
   console.log(`Feed: ${events.length} events, ${rows.length} games upserted, ${gone.length} future games no longer in the feed.`);
   if(horizon) console.log(`TV picks announced up to ${horizon}: ${rows.filter(r => r.tbc).length} Premier League games TBC.`);
   else console.log("::warning::No Premier League game names a broadcaster, so none is marked TBC.");
+  if(horizon) console.log(`TV picks announced up to ${horizon}: ${rows.filter(r => r.tbc).length} Premier League games TBC.`);
+  else console.log("::warning::No Premier League game names a broadcaster, so none is marked TBC.");
   for(const g of gone) console.log(`::warning::No longer in Arsenal's calendar: ${g.title || g.opponent} (${g.kickoff})`);
   for(const s of skipped) console.log(`::warning::Skipped "${s.summary}": ${s.skip}`);
 }

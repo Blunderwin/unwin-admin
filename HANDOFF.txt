@@ -189,11 +189,12 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   beside the opponent, kick-off, tags for competition, Midweek/Weekend
   and TBC (§5 (Fixture Feed)), who's going (one line per seat kind: DC,
   GA, or Away
-  from SEAT_KIND; void seats left out), a grey Not going line, the seat
-  tally, then I'm going and I'm not going. Opened, the seats follow.
-  Last, full width and only when anything has been posted: the game's
-  comments, questions and alerts (§13 (Comments)). Collapsed they show
-  the first three and "+N more"; tapping the card or them opens it,
+  from SEAT_KIND; void seats left out), the seat tally, then I'm going
+  and I'm not going. Opened, the seats follow. Last, full width and only
+  when there's anything in it: the notes strip, a grey Not going line
+  first, then the game's comments, questions and alerts (§13
+  (Comments)). Collapsed it shows the first three notes and "+N more";
+  tapping the card or them opens it,
   showing all of them with the post box under them. Diary cards use the
   same layout (§11 (Family Diary)).
 - History: until 1 Dec 2026 posted notes sat in a right-hand column
@@ -215,7 +216,9 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   changed). Marked out, the row reads "You're not going" with Undo.
   Only you can mark yourself; repeat taps change nothing.
 - Not going line: names from ua_not_going_list (§7 (App Structure)),
-  grey, under the seat kinds, on upcoming and recent games. Anyone who
+  grey, the first line of the notes strip (not counted in its three),
+  on upcoming and recent games. Until 1 Dec 2026 it sat under the seat
+  kinds. Anyone who
   holds a seat in that game is left off it, so a seat always wins. The
   row stays when someone is later given a seat, so if that seat is
   cleared they show as not going again.
@@ -268,8 +271,9 @@ KEYWORDS: ECAL, ics, iCal, ARSENAL_ICS_URL, sync-arsenal, parseIcs, toGame, VALA
   the log warns. Gaps: a batch with no Arsenal game on TV leaves the
   horizon short until the next one; a move after announcement (a cup
   clash) isn't foreseen. The app reads the ids through ua_games_tbc, a
-  separate call (§10 (Open Items)); upcoming cards get a TBC tag and a
-  dashed border.
+  separate call (§10 (Open Items)); upcoming cards get the sea TBC
+  highlight (§12 (Look & Feel)). The sync runs every 6 hours; Run
+  workflow forces one.
 - After each sync, future ics games not seen this run are marked gone
   and the Action log warns. A game that comes back is un-gone. If ECAL
   ever re-issues a UID, the old row goes gone with its tickets; move
@@ -441,7 +445,7 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 
 ════════════════════════════════════════════════════════════
 §11  FAMILY DIARY
-KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visible, ua_diary_ics, ua_diary_feed, ua_ics_vevent, ua_ics_calendar, ua_ics_lines, ua_ics_text, feed_token, ics_token, webcal, subscribe, Phone calendar, showSub, dia-sub, text/calendar, apikey, Add to calendar, Share link, Calendar link, draft, dia-cancel, fhead, londonIso, DURATIONS, date tile, dtile, provisional, ua_diary_provisional, isProv, TENTATIVE, block out time
+KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visible, ua_diary_ics, ua_diary_feed, ua_ics_vevent, ua_ics_calendar, ua_ics_lines, ua_ics_text, feed_token, ics_token, webcal, subscribe, Phone calendar, showSub, dia-sub, text/calendar, apikey, Add to calendar, Share link, Calendar link, draft, dia-cancel, fhead, londonIso, DURATIONS, date tile, dtile, dateTile, multi-day, provisional, ua_diary_provisional, isProv, TENTATIVE, block out time
 ════════════════════════════════════════════════════════════
 - Family events such as a dinner for the six. Each has a title, a
   London date and start time, a total time (DURATIONS), who's coming
@@ -496,7 +500,9 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
   reaches the app through ua_diary_provisional, a separate call (§10
   (Open Items)), and saving it bumps seq like any edit.
 - Event cards work like game cards (§4 (Arsenal Tickets)). Collapsed: a
-  date tile (weekday, day, month, in London time), the title, start and
+  date tile (weekday, day, month, in London time; anything lasting a day
+  or more shows its range, e.g. Fri–Sun 12–14 Dec, and the tile widens
+  to fit: dateTile), the title, start and
   end time with the length, the Provisional tag and who's coming, then
   along the bottom its comments, questions and alerts when anything has
   been posted. Tapping opens the event's notes, who updated it, Add to
@@ -553,6 +559,9 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
 - Gold (--gold) marks home games: the H badge, a faint gold wash and a
   gold hairline on the card; away games are plain with a red A badge.
   Until 1 Dec 2026 gold marked away games instead.
+- Sea marks a TBC kick-off (§5 (Fixture Feed)): a faint sea wash, a
+  dashed sea border and a sea TBC tag. A home game that is TBC keeps the
+  gold wash and takes the dashed sea border.
 - History: until 1 Dec 2026 the look was Barlow Condensed uppercase
   headings, a crosshatched page with an --acc tint, a translucent
   blurred header, pill tabs and gold glows on away games.
@@ -571,7 +580,10 @@ KEYWORDS: comments, questions, alerts, kind, ua_comments, ua_comment_add, ua_com
   oldest first. Rows or caches without a kind count as comments.
 - Look: an alert is a red-tinted box with a 2px red rail and an Alert
   label; a question has a 2px --sea rail and a Question label; a
-  comment is plain.
+  comment is plain. Each note is one line, wrapping to more only for
+  long text: the kind label, the text, then who and when pushed right.
+  Collapsed cards cut each note at two lines. On games a grey Not going
+  line comes first (§4 (Arsenal Tickets)).
 - They sit along the bottom of the card, full width, left out while
   nothing has been posted. Game and diary cards alike show the first
   three until opened, then all of them with the post box under them,
@@ -623,7 +635,7 @@ KEYWORDS: stays, house, Oxwich, Virginia Water, block out, booking, ua_stays, ua
   ordinary events; the app drops those ids and draws them from ua_stays.
   On a device where ua_stays has never loaded, they show as plain events.
 - Cards: as event cards (§11 (Family Diary)) with a sea rail and date
-  tile. Collapsed: the house (and label), the date range and length,
+  tile (a range for stays of more than one day). Collapsed: the house (and label), the date range and length,
   then Staying and Informed lines. Opening shows the notes and who
   updated it; for the people on it also the calendar buttons and Edit,
   then the comments and the post box at the bottom; for anyone else a
