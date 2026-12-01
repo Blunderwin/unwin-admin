@@ -72,8 +72,9 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
   (ics | manual), kickoff (UTC), opponent, venue (H | A from the feed),
   venue_override (H | A, set by hand), competition, title, location,
   gone (vanished from the feed), seen_at (last sync that saw it), tbc
-  (kick-off may still move, set by the sync, §5 (Fixture Feed); not in
-  schema.sql).
+  (kick-off may still move) and tv (the UK broadcaster: Sky, TNT or the
+  name as given), both set by the sync (§5 (Fixture Feed)) and not in
+  schema.sql.
 - ua_tickets: one row per (game_id, seat) once a seat is touched;
   status free | assigned | void, holder, extra, updated_by, updated_at.
   No row means free (usual seats only; an extra seat always has a row).
@@ -134,7 +135,7 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home gold, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list
+KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home red, away yellow, broadcaster, TV, Sky, TNT, pip, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -186,8 +187,8 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   not save when you tap away from it: that would race Void and Clear on
   the same seat.
 - Game card, top to bottom: the opponent's crest with an H/A badge
-  beside the opponent, kick-off, tags for competition, Midweek/Weekend
-  and TBC (§5 (Fixture Feed)), who's going (one line per seat kind: DC,
+  beside the opponent, kick-off, tags for competition, broadcaster,
+  Midweek/Weekend and TBC (§5 (Fixture Feed)), who's going (one line per seat kind: DC,
   GA, or Away
   from SEAT_KIND; void seats left out), the seat tally, then I'm going
   and I'm not going. Opened, the seats follow. Last, full width and only
@@ -227,11 +228,16 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   (labelled "Carabao Cup"; the stored name is unchanged). The colour
   paints the card's left rail and its tag. Anything else (Europa,
   Community Shield, friendlies) is grey and keeps its own name.
-- Home games (by the venue in use, override included) get a gold H
-  badge, a faint gold wash and hairline on the card, and gold seat-kind
-  labels; away games are plain with a red A badge (§12 (Look & Feel)).
+- Home games (by the venue in use, override included) are red: H badge,
+  a faint wash and hairline on the card, seat-kind labels. Away games
+  are the same in yellow. An upcoming TBC game is blue instead (§12
+  (Look & Feel)).
   Weekend means Saturday or Sunday in London (isWeekend); every other
   day is tagged Midweek.
+- Broadcaster: an outlined tag after the competition. TNT on every
+  Champions League game (set in the app, so manual games get it too);
+  otherwise ua_games.tv from the feed (§5 (Fixture Feed)). No tag when
+  none is named.
 - Crests: CRESTS in index.html maps an ESPN team id to the names that
   team goes by, squashed by crestKey (accents, FC/AFC and punctuation
   dropped), so feed names and hand-typed ones ("Spurs", "Man Utd") both
@@ -241,7 +247,7 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
 
 ════════════════════════════════════════════════════════════
 §5  FIXTURE FEED (ECAL CALENDAR SYNC)
-KEYWORDS: ECAL, ics, iCal, ARSENAL_ICS_URL, sync-arsenal, parseIcs, toGame, VALARM, gone, seen_at, cron, TBC, tbc, markTbc, ua_games_tbc, isTbc, broadcaster, TV pick, horizon, provisional kick-off
+KEYWORDS: ECAL, ics, iCal, ARSENAL_ICS_URL, sync-arsenal, parseIcs, toGame, VALARM, gone, seen_at, cron, TBC, tbc, markTbc, ua_games_tbc, isTbc, broadcaster, tv, ua_games_tv, Sky, TNT, TV pick, horizon, provisional kick-off
 ════════════════════════════════════════════════════════════
 - Source: Arsenal's official calendar, served by ECAL as a personal
   .ics subscription link (repo secret ARSENAL_ICS_URL). Covers every
@@ -274,6 +280,13 @@ KEYWORDS: ECAL, ics, iCal, ARSENAL_ICS_URL, sync-arsenal, parseIcs, toGame, VALA
   separate call (§10 (Open Items)); upcoming cards get the sea TBC
   highlight (§12 (Look & Feel)). The sync runs every 6 hours; Run
   workflow forces one.
+- Broadcaster (broadcaster in sync-arsenal.mjs): read from the
+  "Watch live on" line, taking the UK entry if several are listed, and
+  stored in ua_games.tv as Sky, TNT, or the name as given. Each sync
+  rewrites it, so it is null while none is named. The same value drives
+  TBC above. The app reads it through ua_games_tv, a separate call (§10
+  (Open Items)), and overrides it with TNT on Champions League games
+  (§4 (Arsenal Tickets)).
 - After each sync, future ics games not seen this run are marked gone
   and the Action log warns. A game that comes back is un-gone. If ECAL
   ever re-issues a UID, the old row goes gone with its tickets; move
@@ -315,8 +328,8 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
   / data-form), 6 boot.
 - load calls ua_load, ua_comments (§13 (Comments)), ua_diary_provisional
   (§11 (Family Diary)), ua_stays (§14 (House Stays)),
-  ua_not_going_list, ua_seat_pref (§4 (Arsenal Tickets)) and ua_games_tbc
-  (§5 (Fixture Feed)) side by side and
+  ua_not_going_list, ua_seat_pref (§4 (Arsenal Tickets)), ua_games_tbc and
+  ua_games_tv (§5 (Fixture Feed)) side by side and
   stores the merged result. The last good copy is in localStorage (ua_cache), so
   the app opens offline with a banner; writes then fail with "No
   connection". If only one of the side calls fails, its previous copy
@@ -407,6 +420,8 @@ SQL change log (oldest first: date, label, objects):
   ua_load, ua_diary_save and ua_diary_feed unchanged.
 - 1 Dec 2026, tbc: added ua_games.tbc (default false, written by the
   sync); created ua_games_tbc with its grants. ua_load unchanged.
+- 1 Dec 2026, broadcaster: added ua_games.tv (written by the sync);
+  created ua_games_tv with its grants. ua_load unchanged.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -439,8 +454,8 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 - Seat name order (rank_dc, rank_ga) can only be changed in the SQL
   editor; a new member needs ranks set there to move up the list.
 - ua_comments, ua_diary_provisional, ua_stays, ua_not_going_list,
-  ua_seat_pref and ua_games_tbc are separate calls only because the live ua_load is ahead
-  of schema.sql and hasn't been re-read. Fold all six into ua_load when it is next
+  ua_seat_pref, ua_games_tbc and ua_games_tv are separate calls only because the live ua_load is ahead
+  of schema.sql and hasn't been re-read. Fold all seven into ua_load when it is next
   rewritten (take its live text with pg_get_functiondef first).
 
 ════════════════════════════════════════════════════════════
@@ -555,13 +570,15 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
   in them has focus, so the name dropdown isn't hidden by the next card.
 - Tags are tinted, not filled: the competition colour at 12% with that
   colour as text; Weekend and Midweek are neutral, Midweek with a flat
-  gold dot.
-- Gold (--gold) marks home games: the H badge, a faint gold wash and a
-  gold hairline on the card; away games are plain with a red A badge.
-  Until 1 Dec 2026 gold marked away games instead.
-- Sea marks a TBC kick-off (§5 (Fixture Feed)): a faint sea wash, a
-  dashed sea border and a sea TBC tag. A home game that is TBC keeps the
-  gold wash and takes the dashed sea border.
+  gold dot. The broadcaster tag is the one outlined tag: ink text and a
+  --line2 ring.
+- The venue colours the card: red (--red) for home, yellow (--gold) for
+  away, as the H/A badge, a faint wash, a hairline and the seat-kind
+  labels. History: until 1 Dec 2026 home was gold and away was plain
+  with a red badge; before that gold marked away games.
+- Sea (blue) marks a TBC kick-off (§5 (Fixture Feed)) and overrides the
+  venue colour: a faint sea wash, a dashed sea border and a sea TBC tag.
+  The H/A badge keeps the venue colour.
 - History: until 1 Dec 2026 the look was Barlow Condensed uppercase
   headings, a crosshatched page with an --acc tint, a translucent
   blurred header, pill tabs and gold glows on away games.

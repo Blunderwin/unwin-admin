@@ -113,11 +113,12 @@ input::-webkit-date-and-time-value{text-align:left}
 /* Tickets */
 .game{--comp:var(--c-other);background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:12px 0;box-shadow:inset 3px 0 0 var(--comp),var(--shadow)}
 .c-pl{--comp:var(--c-pl)} .c-ucl{--comp:var(--c-ucl)} .c-fa{--comp:var(--c-fa)} .c-lc{--comp:var(--c-lc)}
-.game.home{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
+.game.home{background:color-mix(in srgb,var(--red) 6%,var(--card));border-color:color-mix(in srgb,var(--red) 55%,transparent)}
+.game.away{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .game.past{opacity:.7}
 .game.tbc{background:color-mix(in srgb,var(--sea) 6%,var(--card));border:1px dashed color-mix(in srgb,var(--sea) 60%,transparent)}
-.game.home.tbc{background:color-mix(in srgb,var(--gold) 6%,var(--card))}
 .tag.tbc{background:color-mix(in srgb,var(--sea) 14%,var(--card));color:var(--sea)}
+.tag.tv{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
 .game.past:focus-within{opacity:1}
 .gleft{display:grid;align-content:start;min-width:0}
 .gquick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 16px 16px 81px}
@@ -128,8 +129,8 @@ input::-webkit-date-and-time-value{text-align:left}
 .logo{width:100%;height:100%;border-radius:var(--r-sm);background:var(--tile);display:grid;place-items:center;font-weight:700;font-size:12.5px;letter-spacing:.03em;color:#55595f}
 .logo img{width:34px;height:34px;object-fit:contain}
 .logo:empty::before{content:attr(data-ini)}
-.ha{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:10.5px;color:#1c1d1f;background:var(--gold);box-shadow:0 0 0 2px var(--card)}
-.ha.A{background:var(--red);color:#fff}
+.ha{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:10.5px;color:#fff;background:var(--red);box-shadow:0 0 0 2px var(--card)}
+.ha.A{background:var(--gold);color:#1c1d1f}
 .gmain{flex:1;min-width:0;display:grid;gap:3px}
 .opp{font:700 19px/1.2 var(--disp)}
 .when{font-size:14px;font-weight:600}
@@ -144,7 +145,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .goers{display:grid;gap:3px;margin-top:8px}
 .names{display:flex;align-items:baseline;gap:8px;font-size:13.5px;overflow-wrap:anywhere}
 .names .kind{flex:none;min-width:3.6em;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
-.home .names .kind{color:var(--gold-ink)}
+.away .names .kind{color:var(--gold-ink)}
 .flag{font-size:12px;color:var(--mute)}
 .flag.bad{color:var(--bad);font-weight:600}
 .tally{margin-top:4px;font-size:12.5px;color:var(--mute)}
@@ -478,9 +479,10 @@ async function load(){
   state.loading = true;
   try{
     const side = fn => rpc(fn, {}).catch(e => { if(e.code === "P0003") throw e; return null; });
-    const [d, cm, pv, st, ng, sp, tb] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list"), side("ua_seat_pref"), side("ua_games_tbc")]);
+    const [d, cm, pv, st, ng, sp, tb, tv] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list"), side("ua_seat_pref"), side("ua_games_tbc"), side("ua_games_tv")]);
     d.comments = cm || state.data?.comments || [];
     d.tbc = tb || state.data?.tbc || [];
+    d.tv = tv || state.data?.tv || {};
     d.provisional = pv || state.data?.provisional || [];
     d.stays = st || state.data?.stays || [];
     d.not_going = ng || state.data?.not_going || [];
@@ -619,7 +621,8 @@ function gameHtml(g, seats, isPast){
   const outRow = out ? `<div class="note k-out"><span class="nk">Not going</span><span class="nbody">${out}</span></div>` : "";
   const comp = compOf(g.competition), mid = !isWeekend(g.kickoff), notes = notesHtml("game", g.id, !open, outRow);
   const tbc = !isPast && isTbc(g.id);
-  return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${tbc ? " tbc" : ""}${isPast ? " past" : ""}">
+  const tv = comp.k === "ucl" ? "TNT" : state.data?.tv?.[g.id];
+  return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : g.venue === "A" ? " away" : ""}${tbc ? " tbc" : ""}${isPast ? " past" : ""}">
   <div class="gtop">
     <div class="gleft">
         <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
@@ -627,7 +630,7 @@ function gameHtml(g, seats, isPast){
           <span class="gmain">
             <span class="opp">${esc(g.opponent)}</span>
             <span class="when">${esc(fmtKick(g.kickoff))}</span>
-            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag tbc">TBC</span>` : ""}</span>
+            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}${tv ? `<span class="tag tv">${esc(tv)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span>${tbc ? `<span class="tag tbc">TBC</span>` : ""}</span>
             ${names ? `<span class="goers">${names}</span>` : ""}
             ${flags}
             ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}

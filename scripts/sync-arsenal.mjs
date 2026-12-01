@@ -76,6 +76,16 @@ export function parseDate(prop){
 const isArsenal = s => /\barsenal\b/i.test(s);
 const tidyTeam  = s => s.replace(/\s+F\.?C\.?$/i, "").trim();
 
+// "Watch live on UK - Sky Sports" → "Sky". Takes the UK entry when the
+// line lists several; null when no broadcaster is named.
+export function broadcaster(desc){
+  const line = (desc.match(/watch live on([^\n]*)/i) || [])[1];
+  if(line === undefined) return null;
+  const uk = line.match(/\bUK\s*[-–:]\s*([^|,;]+)/i);
+  const name = (uk ? uk[1] : line.replace(/^[\s:–-]+/, "").split(/[|,;]/)[0]).trim();
+  return /\bsky\b/i.test(name) ? "Sky" : /\btnt\b/i.test(name) ? "TNT" : (name.slice(0, 30) || "TV");
+}
+
 // "Arsenal vs Bournemouth (H)" / "Tottenham Hotspur vs Arsenal (A)".
 // The (H)/(A) tag decides the seat layout; without one, Arsenal named
 // first means home.
@@ -107,9 +117,9 @@ export function toGame(ev){
       venue,
       competition: comp ? comp[0] : null,
       title: summary,
-      location: unescape(ev.LOCATION?.value).trim() || null
-    },
-    tv: /watch live on/i.test(desc)
+      location: unescape(ev.LOCATION?.value).trim() || null,
+      tv: broadcaster(desc)
+    }
   };
 }
 
@@ -152,7 +162,7 @@ async function main(){
   const skipped = [];
   for(const ev of events){
     const r = toGame(ev);
-    if(r.row){ byId.set(r.row.id, r.row); r.tv ? tv.add(r.row.id) : tv.delete(r.row.id); }
+    if(r.row){ byId.set(r.row.id, r.row); r.row.tv ? tv.add(r.row.id) : tv.delete(r.row.id); }
     else if(!r.quiet) skipped.push(r);
   }
   const rows = [...byId.values()];
@@ -173,8 +183,6 @@ async function main(){
   const gone = await goneRes.json();
 
   console.log(`Feed: ${events.length} events, ${rows.length} games upserted, ${gone.length} future games no longer in the feed.`);
-  if(horizon) console.log(`TV picks announced up to ${horizon}: ${rows.filter(r => r.tbc).length} Premier League games TBC.`);
-  else console.log("::warning::No Premier League game names a broadcaster, so none is marked TBC.");
   if(horizon) console.log(`TV picks announced up to ${horizon}: ${rows.filter(r => r.tbc).length} Premier League games TBC.`);
   else console.log("::warning::No Premier League game names a broadcaster, so none is marked TBC.");
   for(const g of gone) console.log(`::warning::No longer in Arsenal's calendar: ${g.title || g.opponent} (${g.kickoff})`);
