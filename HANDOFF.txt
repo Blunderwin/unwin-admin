@@ -64,7 +64,8 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
 ════════════════════════════════════════════════════════════
 - ua_members: id, name (unique, any case), pin (unique), is_admin, feed_token
   (their calendar subscription's secret, §11 (Family Diary)), rank_dc and
-  rank_ga (their place in the seat name list, §4 (Arsenal Tickets)).
+  rank_ga (their place in the seat name list, §4 (Arsenal Tickets)),
+  seat_pref (DC | GA, null means GA; which kind I'm going picks first).
 - ua_games: id (the calendar event's UID, or "manual-<uuid>"), source
   (ics | manual), kickoff (UTC), opponent, venue (H | A from the feed),
   venue_override (H | A, set by hand), competition, title, location,
@@ -98,7 +99,7 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
 
 ════════════════════════════════════════════════════════════
 §3  ACCESS: CODES, MEMBERS & ADMIN
-KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_login, ua_first_admin, ua_create_member, ua_roster, admin, brute force
+KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_login, ua_first_admin, ua_create_member, ua_roster, admin, brute force, last seen, last_seen
 ════════════════════════════════════════════════════════════
 - One four-digit code per family member, unique (ua_members_pin),
   checked only in the database.
@@ -115,8 +116,14 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 - ua_first_admin(name) is SQL-editor only, works once while there are no
   members, and generates the code, so no code is ever in a file.
 - Admin only (from the name button in the app): ua_create_member makes a
-  code no one else has and shows it once; ua_roster lists everyone's codes and
-  calendar links.
+  code no one else has and shows it once; ua_roster lists everyone's codes,
+  calendar links and when each was last seen.
+- Last seen, not last sign-in: the code stays on the device, so sign-in
+  happens once per device. ua_pin_ok stamps ua_members.last_seen on every
+  good code, at most once per 5 minutes, and skips the stamp inside a
+  read-only transaction so a read call never fails over it. Shown as
+  "Seen <ago>", or "Not seen yet" for a member who hasn't used the app
+  since 1 Dec 2026.
 - Who did what: every ticket and stock write records updated_by, shown
   in the app as "by <name>, <date>".
 
@@ -187,14 +194,16 @@ KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assig
   (38%, 42% on phones, where the crest then went above the opponent),
   and the post box sat above the seats.
 - I'm going (goingHtml): one tap assigns the signed-in member to the
-  first free seat in the card's seat order (DC before GA at home)
-  through ua_set_seat with the usual p_expect, so if someone takes that
-  seat first nothing is written and the app says so. Only on upcoming
-  games with a free seat; if you already hold one it reads "You're in
-  <seat>" instead.
+  first free seat of their kind (ua_seat_pref: ua_members.seat_pref, GA
+  unless set to DC in the SQL editor, never in a file), else the first
+  free seat of any kind, through ua_set_seat with the usual p_expect, so
+  if someone takes that seat first nothing is written and the app says
+  so. Away seats are all one kind. Only on upcoming games with a free
+  seat; if you already hold one it reads "You're in DC" / "You're in
+  GA", or "You're going" away, instead.
 - I'm not going (goingHtml, ua_not_going_set): marks the signed-in
   member out of an upcoming game (a row in ua_not_going). Shown on every
-  upcoming game, beside I'm going or beside "You're in <seat>". From a
+  upcoming game, beside I'm going or beside "You're in"/"You're going". From a
   seat it asks first, then frees the seat and marks you out in one call
   (p_expect as for seats; ok:false and nothing written if the seat
   changed). Marked out, the row reads "You're not going" with Undo.
@@ -281,8 +290,8 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
   comments), 5 events (delegated click/submit/keydown/input on data-act
   / data-form), 6 boot.
 - load calls ua_load, ua_comments (§13 (Comments)), ua_diary_provisional
-  (§11 (Family Diary)), ua_stays (§14 (House Stays)) and
-  ua_not_going_list (§4 (Arsenal Tickets)) side by side and
+  (§11 (Family Diary)), ua_stays (§14 (House Stays)),
+  ua_not_going_list and ua_seat_pref (§4 (Arsenal Tickets)) side by side and
   stores the merged result. The last good copy is in localStorage (ua_cache), so
   the app opens offline with a banner; writes then fail with "No
   connection". If only one of the side calls fails, its previous copy
@@ -293,11 +302,13 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
 - Refreshes on return to the app and every 5 minutes, but never while
   someone is typing in a field.
 - The name button opens the account sheet: sign out, and for admins the
-  family codes and "add someone".
+  family codes, when each person was last seen, and "add someone".
 - Signing out clears the stored code, the cached data and any
   half-typed comments.
-- Tabs: Tickets, Oxwich, Diary. Labels are kept short so all three fit
+- Tabs: Arsenal, Oxwich, Diary. Labels are kept short so all three fit
   across an iPhone; the last tab used is remembered on the device.
+  (The Arsenal tab was labelled Tickets until Dec 2026; its internal id
+  is still `tickets`.)
 - iPhone sizing: every button, tab, chip and field is at least 44px
   tall (--tap); fields use 16px text so iOS doesn't zoom; the page pads
   for the notch in landscape; date/time fields are restyled so empty
@@ -357,6 +368,13 @@ SQL change log (oldest first: date, label, objects):
 - 1 Dec 2026, not going: created table ua_not_going (RLS on, grants
   revoked); created ua_not_going_set and ua_not_going_list with their
   grants. ua_load and ua_set_seat unchanged.
+- 1 Dec 2026, last seen: added ua_members.last_seen; replaced ua_pin_ok
+  (stamps last_seen, throttled to 5 minutes, skipped when read-only);
+  dropped and recreated ua_roster (adds last_seen) with its grants.
+  ua_load and ua_login unchanged.
+- 1 Dec 2026, seat pref: added ua_members.seat_pref (check DC | GA);
+  created ua_seat_pref with its grants; set two members to DC. ua_load
+  unchanged.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -378,7 +396,10 @@ KEYWORDS: bolitho, projects.lua, prefix, unwin-admin, github-personal, ssh, incl
 §10  OPEN ITEMS
 KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 ════════════════════════════════════════════════════════════
-- Home-screen install: apple-touch-icon.png (180×180, from a photo) sits at
+- Home-screen install: appl  (their calendar subscription's secret, §11 (Family Diary)), rank_dc and
+  rank_ga (their place in the seat name list, §4 (Arsenal Tickets)), and
+  last_seen (when they last used the app, §3 (Access: Codes, Members &
+  Admin)).e-touch-icon.png (180×180, from a photo) sits at
   the repo root and is linked in the head as both apple-touch-icon and
   icon. No manifest or service worker yet.
 - No way to remove a family member or reset a code from the app.
@@ -388,9 +409,9 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
   if one is added it must also rename them inside ua_diary.people.
 - Seat name order (rank_dc, rank_ga) can only be changed in the SQL
   editor; a new member needs ranks set there to move up the list.
-- ua_comments, ua_diary_provisional, ua_stays and ua_not_going_list are
-  separate calls only because the live ua_load is ahead of schema.sql
-  and hasn't been re-read. Fold all four into ua_load when it is next
+- ua_comments, ua_diary_provisional, ua_stays, ua_not_going_list and
+  ua_seat_pref are separate calls only because the live ua_load is ahead
+  of schema.sql and hasn't been re-read. Fold all five into ua_load when it is next
   rewritten (take its live text with pg_get_functiondef first).
 
 ════════════════════════════════════════════════════════════
@@ -463,7 +484,7 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
   the light blur behind the account sheet. Hierarchy comes from
   hairlines and space, not shadows.
 - All colour comes from tokens on :root, redefined for dark mode. Each
-  tab sets --acc (Tickets red, Oxwich sea, Diary plum). --on-acc is the
+  tab sets --acc (Arsenal red, Oxwich sea, Diary plum). --on-acc is the
   text on an --acc fill: white in light mode, near-black in dark mode,
   where the fills are paler. --chrome / --on-chrome paint the header and
   the toast (ink in light mode, the card colour in dark). --wash is a

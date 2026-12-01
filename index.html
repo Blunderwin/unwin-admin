@@ -259,7 +259,7 @@ input::-webkit-date-and-time-value{text-align:left}
   </div>
   <div class="wrap">
     <nav id="tabs" class="tabs" hidden>
-        <button data-act="tab" data-tab="tickets">Tickets</button>
+        <button data-act="tab" data-tab="tickets">Arsenal</button>
         <button data-act="tab" data-tab="oxwich">Oxwich</button>
         <button data-act="tab" data-tab="diary">Diary</button>
     </nav>
@@ -469,11 +469,12 @@ async function load(){
   state.loading = true;
   try{
     const side = fn => rpc(fn, {}).catch(e => { if(e.code === "P0003") throw e; return null; });
-    const [d, cm, pv, st, ng] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list")]);
+    const [d, cm, pv, st, ng, sp] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional"), side("ua_stays"), side("ua_not_going_list"), side("ua_seat_pref")]);
     d.comments = cm || state.data?.comments || [];
     d.provisional = pv || state.data?.provisional || [];
     d.stays = st || state.data?.stays || [];
     d.not_going = ng || state.data?.not_going || [];
+    d.seat_pref = sp || state.data?.seat_pref || "GA";
     state.data = d; state.offline = false; state.at = new Date().toISOString();
     if(d.me){ state.me = d.me; LS.set(K.me, JSON.stringify(d.me)); }
     LS.set(K.cache, JSON.stringify(d)); LS.set(K.cacheAt, state.at);
@@ -634,9 +635,10 @@ function goingHtml(g, seats, keys, ng){
   const me = state.me.name.toLowerCase(), gid = esc(g.id);
   const mine = keys.find(k => seats[k]?.status === "assigned" && String(seats[k].holder || "").toLowerCase() === me);
   const no = `<button class="btn sm" data-act="not-going" data-game="${gid}"${mine ? ` data-seat="${mine}"` : ""}>I'm not going</button>`;
-  if(mine) return `<div class="gquick"><span class="going">You're in ${seatName(mine)}</span>${no}</div>`;
+  if(mine) return `<div class="gquick"><span class="going">${mine.startsWith("AW") ? "You're going" : "You're in " + SEAT_KIND[mine.slice(0,2)]}</span>${no}</div>`;
   if(ng.some(x => x.mine)) return `<div class="gquick"><span class="notgoing">You're not going</span><button class="btn sm ghost" data-act="not-going-undo" data-game="${gid}">Undo</button></div>`;
-  const seat = keys.find(k => (seats[k]?.status || "free") === "free");
+  const free = keys.filter(k => (seats[k]?.status || "free") === "free");
+  const seat = free.find(k => k.startsWith(state.data.seat_pref || "GA")) || free[0];
   return `<div class="gquick">${seat ? `<button class="btn sm primary" data-act="going" data-game="${gid}" data-seat="${seat}">I'm going</button>` : ""}${no}</div>`;
 }
 
@@ -850,7 +852,7 @@ function renderSheet(){
   if(state.me.is_admin){
     h += `<h3 class="ghd">Family codes and calendar links</h3>`;
     h += state.roster
-      ? `<div class="group">${state.roster.map(r => `<div class="item"><span class="iname">${esc(r.name)}${r.is_admin ? `<span class="meta">admin</span>` : ""}</span><span class="mono">${esc(r.pin)}</span>${r.feed ? `<button class="btn sm" data-act="feed-share" data-name="${esc(r.name)}" data-token="${esc(r.feed)}">Calendar link</button>` : ""}</div>`).join("")}</div>`
+      ? `<div class="group">${state.roster.map(r => `<div class="item"><span class="iname">${esc(r.name)}${r.is_admin ? `<span class="meta">admin</span>` : ""}<span class="meta">${r.last_seen ? "Seen " + esc(ago(r.last_seen)) : "Not seen yet"}</span></span><span class="mono">${esc(r.pin)}</span>${r.feed ? `<button class="btn sm" data-act="feed-share" data-name="${esc(r.name)}" data-token="${esc(r.feed)}">Calendar link</button>` : ""}</div>`).join("")}</div>`
       : `<p class="mute small">Loading…</p>`;
     if(state.newCode) h += `<p class="banner">${esc(state.newCode.name)}'s code is <strong class="mono">${esc(state.newCode.pin)}</strong>. Send it to them.</p>`;
     h += `<form class="form" data-form="member">
