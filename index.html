@@ -112,6 +112,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .c-pl{--comp:var(--c-pl)} .c-ucl{--comp:var(--c-ucl)} .c-fa{--comp:var(--c-fa)} .c-lc{--comp:var(--c-lc)}
 .game.home{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .game.past{opacity:.7}
+.game.past:focus-within{opacity:1}
 .gtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);min-height:168px}
 .gleft{display:grid;align-content:start;min-width:0}
 .gquick{display:flex;align-items:center;gap:8px;padding:0 16px 16px 81px}
@@ -246,7 +247,7 @@ input::-webkit-date-and-time-value{text-align:left}
   .btn:hover:not(:disabled),.linkbtn:hover{opacity:.86}
   .chip:hover{background:rgba(255,255,255,.12)}
   .tabs button:not(.on):hover{color:var(--on-chrome)}
-  .seg button:not(.on):hover,.pick button:not(.on):hover{background:var(--wash)}
+  .seg button:not(.on):hover,.pick button:not(.on):hover,.opt:hover{background:var(--wash)}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none !important}
@@ -702,9 +703,10 @@ function seatWrite(gameId, seat, status, btn){
   }, btn);
 }
 
-// Names under a seat's box. Empty: family only, in the seat kind's order
-// (Away uses GA's). Typing: family plus every past holder, best fuzzy
-// match first (score, as in the stock search), ties in family order.
+// Dropdown under a seat's box. Empty: family only, in the seat kind's
+// order (Away uses GA's). Typing: every match from family plus past
+// holders, best fuzzy match first (score, as in the stock search), ties
+// in family order, then "Not listed" unless one matches exactly.
 function showSugg(inp){
   const q = inp.value.trim(), d = state.data || {};
   const order = d.seat_order?.[inp.dataset.seat.startsWith("DC") ? "DC" : "GA"] || d.members || [];

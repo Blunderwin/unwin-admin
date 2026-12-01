@@ -452,7 +452,10 @@ KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chr
   and switch off under prefers-reduced-motion.
 - Rails: a 3px left rail carries meaning: competition on game cards
   (§4 (Arsenal Tickets)), plum on diary events, amber or red on stock
-  lines marked Low or Out, amber on the offline banner.
+  lines marked Low or Out, amber on the offline banner. A dashed border
+  marks a provisional diary event (§11 (Family Diary)).
+- Past cards are faded to .7 and return to full strength while a field
+  in them has focus, so the name dropdown isn't hidden by the next card.
 - Tags are tinted, not filled: the competition colour at 12% with that
   colour as text; Weekend and Midweek are neutral, Midweek with a flat
   gold dot.
