@@ -50,8 +50,8 @@ KEYWORDS: GitHub Pages, static, no build, Supabase, project ref, deploy, Actions
   GitHub Pages serves main as-is; deploy = push to main. The outside
   requests besides Supabase are opponent crest images from ESPN's logo
   CDN (§4 (Arsenal Tickets)), where initials show if it's down, and the
-  display font from Google Fonts (§12 (Look & Feel)), where the system
-  font shows if it's down.
+  two fonts from Google Fonts (§12 (Look & Feel)), where Georgia and the
+  system font show if it's down.
 - Supabase project iyojwrkfqcxpwdoigmuz (shared, see §0). The page talks
   to PostgREST RPCs directly through SB.rpc.
 - One GitHub Action, sync-arsenal.yml, runs scripts/sync-arsenal.mjs
@@ -114,7 +114,7 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, away glow, comment count
+KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, away gold, comment count
 ════════════════════════════════════════════════════════════
 - Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
   Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
@@ -174,9 +174,10 @@ KEYWORDS: DC, GA, away, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, voi
   (labelled "Carabao Cup"; the stored name is unchanged). The colour
   paints the card's left rail and its tag. Anything else (Europa,
   Community Shield, friendlies) is grey and keeps its own name.
-- Away games (by the venue in use, override included) get a gold glow
-  and a gold A badge. Weekend means Saturday or Sunday in London
-  (isWeekend); every other day is tagged Midweek.
+- Away games (by the venue in use, override included) get a gold A
+  badge and a faint gold wash and hairline on the card (§12 (Look &
+  Feel)). Weekend means Saturday or Sunday in London (isWeekend); every
+  other day is tagged Midweek.
 - Crests: CRESTS in index.html maps an ESPN team id to the names that
   team goes by, squashed by crestKey (accents, FC/AFC and punctuation
   dropped), so feed names and hand-typed ones ("Spurs", "Man Utd") both
@@ -383,25 +384,49 @@ KEYWORDS: diary, events, ua_diary, ua_diary_save, ua_diary_delete, ua_diary_visi
 
 ════════════════════════════════════════════════════════════
 §12  LOOK & FEEL
-KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --disp, Barlow Condensed, Google Fonts, --gold, --glow, --c-pl, --c-ucl, --c-fa, --c-lc, rail, shadow, tabs, pill
+KEYWORDS: theme, tokens, colours, dark mode, --acc, --on-acc, --chrome, --on-chrome, --wash, --disp, --body, --mono, Caudex, Nunito, Google Fonts, --gold, --c-pl, --c-ucl, --c-fa, --c-lc, --r, --r-sm, rail, hairline, shadow, tabs, chrome bar, tag, theme-color, hover, reduced motion
 ════════════════════════════════════════════════════════════
+- Style: flat and quiet. No gradients, glows, textures or blur, except
+  the light blur behind the account sheet. Hierarchy comes from
+  hairlines and space, not shadows.
 - All colour comes from tokens on :root, redefined for dark mode. Each
   tab sets --acc (Tickets red, Oxwich sea, Diary plum). --on-acc is the
   text on an --acc fill: white in light mode, near-black in dark mode,
-  where the fills are paler.
-- Type: the body is the system font. Headings, tabs, tags, seat labels
-  and opponent names use Barlow Condensed (--disp) from Google Fonts,
-  loaded without blocking the page (media="print" swapped on load), so
-  poor signal at a ground never holds up the first paint. Offline, the
-  system font shows instead.
-- Surfaces: cards and lists are rounded panels with a hairline ring and
-  a soft shadow (--line, --shadow), not hard borders. The page has a
-  faint crosshatch and an --acc tint at the top. The header is
-  translucent with an --acc line under it; the tabs are a pill switch.
-- Rails: a 4px left rail carries meaning: competition on game cards
+  where the fills are paler. --chrome / --on-chrome paint the header and
+  the toast (ink in light mode, the card colour in dark). --wash is a
+  faint ink tint for sunken areas: the open seat panel, neutral tags,
+  the stock line being edited.
+- Type: Caudex (--disp, a serif, bold) for the app name, opponents,
+  event titles, form headings and the diary day number; Nunito (--body)
+  for everything else, 400 with 600 for emphasis. Both load from Google
+  Fonts without blocking the page (media="print" swapped on load), so
+  poor signal at a ground never holds up the first paint; offline,
+  Georgia and the system font show. Headings and tabs are sentence
+  case; small uppercase tracked labels (11px, bold) are kept for
+  section heads, seat labels, seat kinds, tags and the date tile.
+- Surfaces: a flat --bg page. Cards and lists are --card with a 1px
+  --line hairline, 12px corners (--r) and a near-invisible --shadow.
+  Buttons, fields, segmented controls, the crest tile and the date tile
+  use 8px (--r-sm). Fully round ends only on tags and the search box.
+- Header: a solid --chrome bar holding the name button and the tab
+  switch (a translucent trough, the active tab lifted), with a 2px
+  --acc rule under it, so the colour says which tab you're on. The
+  theme-color metas match the bar.
+- Buttons: primary is a flat --acc fill; the rest are --card with a
+  --line2 border; ghost has none. Hover (pointer devices only) drops to
+  .86 opacity; a press darkens and never moves. Transitions are 150ms
+  and switch off under prefers-reduced-motion.
+- Rails: a 3px left rail carries meaning: competition on game cards
   (§4 (Arsenal Tickets)), plum on diary events, amber or red on stock
-  lines marked Low or Out.
-- Gold (--gold, --glow) is kept for away games and the Midweek dot.
+  lines marked Low or Out, amber on the offline banner.
+- Tags are tinted, not filled: the competition colour at 12% with that
+  colour as text; Weekend and Midweek are neutral, Midweek with a flat
+  gold dot.
+- Gold (--gold) marks away games: the A badge, a faint gold wash and a
+  gold hairline on the card.
+- History: until 1 Dec 2026 the look was Barlow Condensed uppercase
+  headings, a crosshatched page with an --acc tint, a translucent
+  blurred header, pill tabs and gold glows on away games.
 
 ════════════════════════════════════════════════════════════
 §13  COMMENTS
