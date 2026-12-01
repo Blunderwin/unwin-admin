@@ -76,12 +76,15 @@ KEYWORDS: tables, ua_members, ua_games, ua_tickets, ua_extras, ua_stock, ua_diar
   name as given), both set by the sync (§5 (Fixture Feed)) and not in
   schema.sql.
 - ua_tickets: one row per (game_id, seat) once a seat is touched;
-  status free | assigned | void, holder, extra, updated_by, updated_at.
-  No row means free (usual seats only; an extra seat always has a row).
-  Deleting a game deletes its seats.
+  status free | assigned | void | sold, holder, extra, sold_by (the
+  member who sold it), sold_to (the buyer, optional), updated_by,
+  updated_at. No row means free (usual seats only; an extra seat always
+  has a row). Deleting a game deletes its seats. sold_by and sold_to are
+  not in schema.sql and mean something only while status is sold (§4
+  (Arsenal Tickets)).
 - ua_extras: one row per batch of extra seats added to a game: game_id,
   kind DC | GA | AW | PR | PO (PR, PO: DC passes, §4 (Arsenal Tickets)),
-  n, from_name (who gave them; null = bought),KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home gold, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list, DC pass, pre-match, post-match, PASSES, isPass, kindName, PR, PO
+  n, from_name (who gave them; null = bought),
   added_by, added_at. ua_tickets.extra points at it.
 - ua_stock: id, name (unique, any case), category, status
   have | low | out, retired (removed but remembered), updated_by,
@@ -136,32 +139,55 @@ KEYWORDS: pin, four-digit code, sign in, code only, unique code, ua_pin_ok, ua_l
 
 ════════════════════════════════════════════════════════════
 §4  ARSENAL TICKETS
-KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home red, away yellow, broadcaster, TV, Sky, TNT, pip, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list
+KEYWORDS: DC, GA, away, home, seats, ua_seats, SEATS, SEAT_KIND, seatKeys, assign, void, ua_set_seat, p_expect, conflict, venue override, manual game, names on card, extra seats, ua_extras, ua_add_seats, ua_remove_seat, VENUE_KINDS, gifts, shortcut, suggestions, showSugg, fuzzy, dropdown, Not listed, seat_order, rank_dc, rank_ga, name box, keyboard, keepInView, autocorrect, visualViewport, crest, logo, CRESTS, crestKey, crestHtml, ESPN, initials, game card, gtop, gnotes, compOf, COMPS, competition colour, Carabao, League Cup, isWeekend, midweek, weekend, home red, away yellow, broadcaster, TV, Sky, TNT, pip, I'm going, goingHtml, notes column, I'm not going, not going, can't go, ua_not_going, ua_not_going_set, ua_not_going_list, DC pass, pre-match, post-match, PASSES, isPass, kindName, PR, PO, default passes, sold, ua_sell_seats, ua_sold, sold_by, sold_to, sellSeats, sellSheetHtml, state.sell, soldOf, ICON, icon buttons, seat row
 ════════════════════════════════════════════════════════════
-- Usual seat layout by venue: home = DC1, DC2, GA1–GA4; away = AW1–AW4.
-  Defined in ua_seats (schema.sql) and mirrored by SEATS (index.html);
-  change both together.
+- Usual seat layout by venue: home = DC1, DC2, GA1–GA4, PR1, PO1; away =
+  AW1–AW4. Defined in ua_seats (live; schema.sql still has the home list
+  without PR1, PO1) and mirrored by SEATS (index.html); change both
+  together.
 - Extra seats: each game's "Extra" row adds seats on top of the usual
   ones (+ DC, + GA at home; + Away away). VENUE_KINDS mirrors the check
   in ua_add_seats. They number on from the highest seat of that kind
   (DC3, GA5, AW5…) and behave as ordinary seats. "More…" adds several
   at once and records who gave them. Remove (ua_remove_seat) works only
   on a free extra seat.
-- DC passes: pre- and post-match passes, ordered per home game, are
-  added from More… (Pre-match pass / Post-match pass) and stored as
-  extra seats of kind PR and PO (Pre 1, Post 1…). They take a name like
-  a seat, the empty box offering the DC order, and show on the card's
-  who's going lines as Pre-match / Post-match. They never count in the
-  seat tally and I'm going never picks one. Home only (ua_add_seats);
-  no one-tap buttons, since they're bought, not given.
+- DC passes: pre- and post-match passes, ordered per home game. Every
+  home game has one of each by default (Pre 1, Post 1: usual seats of
+  kind PR and PO); void one that wasn't ordered. More come from More…
+  (Pre-match pass / Post-match pass) as extra seats, numbered on (Pre
+  2…). They take a name like a seat, the empty box offering the DC
+  order, and show on the card's who's going lines as Pre-match /
+  Post-match. They never count in the seat tally and I'm going never
+  picks one. Home only (ua_add_seats); no one-tap buttons. History:
+  until 1 Dec 2026 every pass was an extra added from More….
 - Gift shortcuts: every named batch stays in ua_extras, and ua_load
   returns the eight most recent distinct (name, kind, count) as gifts.
   Each is a one-tap button, "<name> ×2", on games whose venue takes that
   kind; the kind joins the label only when one name has given more than
   one kind. Names live in the database only (§0 (Global Invariants)).
-- Each seat is free, assigned (needs a name) or void (not being used;
-  the name is kept as a record). Unvoid goes back to assigned if there's
-  a name, otherwise free. Clear always goes to free.
+- Each seat is free, assigned (needs a name), void (not ordered or not
+  being used; the name is kept as a record) or sold. Unvoid goes back to
+  assigned if there's a name, otherwise free. Clear always goes to free,
+  asking first on a sold seat.
+- Seat row: label, name box, then icon buttons on the same line (ICON:
+  Save tick, Void no-entry, Unvoid undo arrow, Sold £, Clear cross,
+  Remove bin), 34px wide, each with a title and aria-label. Free: Save,
+  Void, Sold (+ Remove on an extra). Assigned: Save, Void, Sold, Clear.
+  Void: Save, Unvoid, Clear. Sold: the name box becomes "Sold to …" and
+  only Clear shows.
+- Sold: only for tickets we sell, not ones given to people we know
+  (those get a name). £ opens the Sold sheet (sellSheetHtml, state.sell):
+  Sold by (a family member, you by default), Sold to (optional) and How
+  many (only when there's a choice): the tapped seat plus the next free
+  seats of the same kind in card order (sellSeats), four at most.
+  ua_sell_seats writes all or nothing: each seat's p_expect as for
+  ua_set_seat, ok:false if any changed. The buyer goes in sold_to, not
+  holder, so buyers never join the name suggestions. A sold seat reads
+  "Sold by <name>, <date>", counts as "N sold" in the tally and never
+  shows on the who's going lines. Seller and buyer come from ua_sold, a
+  separate call (§10 (Open Items)); without it the row reads "Marked
+  sold by <who tapped>". Clearing leaves sold_by and sold_to behind;
+  they're ignored unless status is sold.
 - Conflicts: the app sends the seat's updated_at as p_expect. If someone
   changed the seat since, ua_set_seat writes nothing and returns
   ok:false; the app says so and reloads. Writes to one game's seats are
@@ -338,7 +364,7 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
   / data-form), 6 boot.
 - load calls ua_load, ua_comments (§13 (Comments)), ua_diary_provisional
   (§11 (Family Diary)), ua_stays (§14 (House Stays)),
-  ua_not_going_list, ua_seat_pref (§4 (Arsenal Tickets)), ua_games_tbc and
+  ua_not_going_list, ua_seat_pref, ua_sold (§4 (Arsenal Tickets)), ua_games_tbc and
   ua_games_tv (§5 (Fixture Feed)) side by side and
   stores the merged result. The last good copy is in localStorage (ua_cache), so
   the app opens offline with a banner; writes then fail with "No
@@ -350,7 +376,9 @@ KEYWORDS: views, tabs, state, render, SB, LS, cache, offline, write, busy, load,
 - Refreshes on return to the app and every 5 minutes, but never while
   someone is typing in a field.
 - The name button opens the account sheet: sign out, and for admins the
-  family codes, when each person was last seen, and "add someone".
+  family codes, when each person was last seen, and "add someone". The
+  same #sheet holds the Sold sheet (§4 (Arsenal Tickets)); a reload
+  leaves its form alone while it's open.
 - Signing out clears the stored code, the cached data and any
   half-typed comments.
 - Tabs: Arsenal, Oxwich, Diary. Labels are kept short so all three fit
@@ -435,6 +463,11 @@ SQL change log (oldest first: date, label, objects):
   ua_load, ua_set_seat and ua_remove_seat unchanged.
 - 1 Dec 2026, broadcaster: added ua_games.tv (written by the sync);
   created ua_games_tv with its grants. ua_load unchanged.
+- 1 Dec 2026, sold: replaced ua_tickets_status_check (adds sold); added
+  ua_tickets.sold_by and sold_to; created ua_sell_seats and ua_sold with
+  their grants. ua_load and ua_set_seat unchanged.
+- 1 Dec 2026, default passes: replaced ua_seats (home adds PR1, PO1).
+  ua_add_seats (numbers on from it), ua_set_seat and ua_load unchanged.
 
 ════════════════════════════════════════════════════════════
 §9  TOOLING: BOLITHO, GIT, SURFACES
@@ -467,9 +500,10 @@ KEYWORDS: todo, PWA, icons, apple-touch-icon, remove member, history
 - Seat name order (rank_dc, rank_ga) can only be changed in the SQL
   editor; a new member needs ranks set there to move up the list.
 - ua_comments, ua_diary_provisional, ua_stays, ua_not_going_list,
-  ua_seat_pref, ua_games_tbc and ua_games_tv are separate calls only because the live ua_load is ahead
-  of schema.sql and hasn't been re-read. Fold all seven into ua_load when it is next
-  rewritten (take its live text with pg_get_functiondef first).
+  ua_seat_pref, ua_games_tbc, ua_games_tv and ua_sold are separate calls
+  only because the live ua_load is ahead of schema.sql and hasn't been
+  re-read. Fold all eight into ua_load when it is next rewritten (take
+  its live text with pg_get_functiondef first).
 
 ════════════════════════════════════════════════════════════
 §11  FAMILY DIARY
