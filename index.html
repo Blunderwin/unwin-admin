@@ -60,7 +60,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button,a{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 [hidden]{display:none !important}
-.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 
 /* Header: solid chrome bar, tab colour as the rule beneath it */
 .top{position:sticky;top:0;z-index:5;background:var(--chrome);color:var(--on-chrome);border-bottom:2px solid var(--acc);padding-top:env(safe-area-inset-top)}
@@ -108,17 +108,21 @@ input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:
 input::-webkit-date-and-time-value{text-align:left}
 
 /* Tickets */
-.game{--comp:var(--c-other);background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:12px 0;overflow:hidden;box-shadow:inset 3px 0 0 var(--comp),var(--shadow)}
+.game{--comp:var(--c-other);background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:12px 0;box-shadow:inset 3px 0 0 var(--comp),var(--shadow)}
 .c-pl{--comp:var(--c-pl)} .c-ucl{--comp:var(--c-ucl)} .c-fa{--comp:var(--c-fa)} .c-lc{--comp:var(--c-lc)}
-.game.away{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
+.game.home{background:color-mix(in srgb,var(--gold) 6%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .game.past{opacity:.7}
+.gtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);min-height:168px}
+.gleft{display:grid;align-content:start;min-width:0}
+.gquick{display:flex;align-items:center;gap:8px;padding:0 16px 16px 81px}
+.going{font-size:13px;font-weight:700;color:var(--ok)}
 .ghead{display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;border:0;background:none;padding:16px 16px 16px 19px}
 .crest{flex:none;position:relative;width:48px;height:48px}
 .logo{width:100%;height:100%;border-radius:var(--r-sm);background:var(--tile);display:grid;place-items:center;font-weight:700;font-size:12.5px;letter-spacing:.03em;color:#55595f}
 .logo img{width:34px;height:34px;object-fit:contain}
 .logo:empty::before{content:attr(data-ini)}
-.ha{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:10.5px;color:#fff;background:var(--red);box-shadow:0 0 0 2px var(--card)}
-.ha.A{background:var(--gold);color:#1c1d1f}
+.ha{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:10.5px;color:#1c1d1f;background:var(--gold);box-shadow:0 0 0 2px var(--card)}
+.ha.A{background:var(--red);color:#fff}
 .gmain{flex:1;min-width:0;display:grid;gap:3px}
 .opp{font:700 19px/1.2 var(--disp)}
 .when{font-size:14px;font-weight:600}
@@ -133,12 +137,12 @@ input::-webkit-date-and-time-value{text-align:left}
 .goers{display:grid;gap:3px;margin-top:8px}
 .names{display:flex;align-items:baseline;gap:8px;font-size:13.5px;overflow-wrap:anywhere}
 .names .kind{flex:none;min-width:3.6em;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
-.away .names .kind{color:var(--gold-ink)}
+.home .names .kind{color:var(--gold-ink)}
 .flag{font-size:12px;color:var(--mute)}
 .flag.bad{color:var(--bad);font-weight:600}
-.tally{flex:none;max-width:40%;text-align:right;font-size:12.5px;color:var(--mute)}
+.tally{margin-top:4px;font-size:12.5px;color:var(--mute)}
 .tally.warn{color:var(--acc);font-weight:600}
-.seats{border-top:1px solid var(--line);padding:4px 16px 14px 19px;background:var(--wash)}
+.seats{border-top:1px solid var(--line);padding:4px 16px 14px 19px;background:var(--wash);border-radius:0 0 calc(var(--r) - 1px) calc(var(--r) - 1px)}
 .seat{display:grid;grid-template-columns:58px 1fr auto;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .seat .lbl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .seat.st-assigned .lbl{color:var(--ok)}
@@ -148,11 +152,34 @@ input::-webkit-date-and-time-value{text-align:left}
 .meta{font-size:12px;font-weight:400;color:var(--mute)}
 .seat .meta{grid-column:2/-1}
 .gtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:12px}
-.hold{display:grid;gap:6px;min-width:0}
-.sugg{display:flex;flex-wrap:wrap;gap:6px}
+.hold{position:relative;display:grid;gap:6px;min-width:0}
+.sugg{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:4;max-height:232px;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-sm);box-shadow:var(--shadow-lg)}
+.opt{display:flex;align-items:center;width:100%;min-height:var(--tap);padding:0 12px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:15px}
+.opt:last-child{border-bottom:0}
+.opt:active{background:var(--wash)}
+.opt.add{color:var(--acc);font-weight:600}
+.gnotes{display:grid;align-content:start;gap:10px;min-width:0;padding:16px 14px;border-left:1px solid var(--line)}
+.gnotes.peek{cursor:pointer}
+.note{display:grid;gap:2px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.note.k-question{padding-left:8px;box-shadow:inset 2px 0 0 var(--sea)}
+.note.k-alert{padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--bad) 9%,var(--card));box-shadow:inset 2px 0 0 var(--bad)}
+.nk{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.k-question .nk{color:var(--sea)}
+.k-alert .nk{color:var(--bad)}
+.peek .nbody{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nby{font-size:11px;color:var(--mute)}
+.note .btn{justify-self:start;margin-left:-12px}
+.nnone{font-size:12.5px;font-style:italic;color:var(--mute)}
+.more{font-size:12px;font-weight:700;color:var(--acc)}
 @media (max-width:520px){
   .seat{grid-template-columns:52px 1fr}
   .seat .acts{grid-column:2}
+  .gtop{grid-template-columns:minmax(0,1fr) minmax(0,42%)}
+  .ghead{flex-direction:column;gap:10px;padding-right:12px}
+  .crest{width:40px;height:40px}
+  .logo img{width:28px;height:28px}
+  .gquick{padding-left:19px}
+  .gnotes{padding:14px 12px}
 }
 
 /* Stock */
@@ -180,8 +207,14 @@ input::-webkit-date-and-time-value{text-align:left}
 .item.editing{display:grid;gap:8px;padding:12px 14px;background:var(--wash)}
 
 /* Diary */
-.ev{--comp:var(--plum);display:flex;gap:14px;padding:16px 16px 16px 19px}
+.ev{--comp:var(--plum)}
+.ev.prov{border-style:dashed;border-color:var(--line2)}
+.ev .evmain{display:flex;gap:14px;min-width:0;padding:16px 12px 16px 19px}
 .ev .evbody{flex:1;min-width:0;display:grid;gap:3px}
+.tag.prov{background:color-mix(in srgb,var(--warn) 14%,var(--card));color:var(--warn)}
+@media (max-width:520px){
+  .ev .evmain{flex-direction:column;gap:10px}
+}
 .dtile{flex:none;width:52px;display:grid;justify-items:center;align-content:start;gap:3px;padding:8px 0 9px;border-radius:var(--r-sm);
        background:color-mix(in srgb,var(--plum) 10%,var(--card));color:var(--plum);font-size:10.5px;font-weight:700;line-height:1;letter-spacing:.08em;text-transform:uppercase}
 .dtile b{font:700 26px/1 var(--disp);color:var(--ink);letter-spacing:0}
@@ -192,14 +225,12 @@ input::-webkit-date-and-time-value{text-align:left}
 .pick button{min-height:var(--tap);padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--card);font-size:14px;font-weight:600;transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
 .pick button.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 
-/* Comments */
-.cmts{border-top:1px solid var(--line);padding:12px 16px 14px 19px;display:grid;gap:10px}
-.ev .cmts{padding:12px 0 0;margin-top:10px}
-.cmt{display:flex;align-items:center;gap:8px}
-.ctext{flex:1;min-width:0;display:grid;gap:1px;font-size:14px;overflow-wrap:anywhere}
-.cby{font-size:11.5px;font-weight:600;color:var(--mute)}
-.cform{display:flex;gap:6px}
-.cform .btn{flex:none}
+/* Post box: comments, questions and alerts */
+.cmts{border-top:1px solid var(--line);padding:12px 16px 14px 19px}
+.cform{display:grid;gap:8px}
+.cform .seg{justify-self:start}
+.crow{display:flex;gap:6px}
+.crow .btn{flex:none}
 
 /* Sheet + toast */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);display:flex;align-items:flex-end;justify-content:center}
@@ -430,7 +461,7 @@ const state = {
   offline: false, loading: false,
   open: new Set(), showPast: false, addingGame: false, extraFor: null, showPastDia: false, draft: null,
   filter: "all", q: "", editing: null,
-  busy: new Set(), sheet: false, roster: null, newCode: null, cm: {}
+  busy: new Set(), sheet: false, roster: null, newCode: null, cm: {}, cmk: {}
 };
 
 const rpc = (fn, args) => SB.rpc(fn, { p_member: state.me.id, p_pin: state.pin, ...args });
@@ -439,11 +470,10 @@ async function load(){
   if(!state.me) return;
   state.loading = true;
   try{
-    const [d, cm] = await Promise.all([
-      rpc("ua_load", {}),
-      rpc("ua_comments", {}).catch(e => { if(e.code === "P0003") throw e; return null; })
-    ]);
+    const side = fn => rpc(fn, {}).catch(e => { if(e.code === "P0003") throw e; return null; });
+    const [d, cm, pv] = await Promise.all([rpc("ua_load", {}), side("ua_comments"), side("ua_diary_provisional")]);
     d.comments = cm || state.data?.comments || [];
+    d.provisional = pv || state.data?.provisional || [];
     state.data = d; state.offline = false; state.at = new Date().toISOString();
     if(d.me){ state.me = d.me; LS.set(K.me, JSON.stringify(d.me)); }
     LS.set(K.cache, JSON.stringify(d)); LS.set(K.cacheAt, state.at);
@@ -474,7 +504,7 @@ async function write(key, fn, btn){
 
 function signOut(msg){
   [K.me, K.pin, K.cache, K.cacheAt].forEach(k => LS.del(k));
-  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"", draft:null, cm:{} });
+  Object.assign(state, { me:null, pin:"", data:null, at:null, sheet:false, roster:null, newCode:null, editing:null, q:"", draft:null, cm:{}, cmk:{} });
   render();
   if(msg) toast(msg);
 }
@@ -565,28 +595,42 @@ function gameHtml(g, seats, isPast){
   const names = Object.entries(holders).map(([p, list]) =>
     `<span class="names"><span class="kind">${SEAT_KIND[p]}</span>${list.map(esc).join(", ")}</span>`).join("");
   const open = state.open.has(g.id);
-  const nc = (state.data.comments || []).filter(c => c.game === g.id).length;
   const flags = [
     g.gone && `<span class="flag bad">No longer in Arsenal's calendar</span>`,
     g.source === "manual" && `<span class="flag">Added by hand</span>`,
-    g.override && `<span class="flag">Seat layout set by hand</span>`,
-    nc && `<span class="flag">${nc} comment${nc > 1 ? "s" : ""}</span>`
+    g.override && `<span class="flag">Seat layout set by hand</span>`
   ].filter(Boolean).join("");
-    const comp = compOf(g.competition), mid = !isWeekend(g.kickoff);
-    return `<section class="game c-${comp.k}${g.venue === "A" ? " away" : ""}${isPast ? " past" : ""}">
-      <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
-      <span class="crest">${crestHtml(g.opponent)}<span class="ha ${g.venue}">${g.venue}</span></span>
-      <span class="gmain">
-        <span class="opp">${esc(g.opponent)}</span>
-        <span class="when">${esc(fmtKick(g.kickoff))}</span>
-        <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span></span>
-      ${names ? `<span class="goers">${names}</span>` : ""}
-      ${flags}
-      </span>
-      <span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>
-    </button>
-    ${open ? commentsHtml("game", g.id) + seatsHtml(g, seats, keys) : ""}
+  const comp = compOf(g.competition), mid = !isWeekend(g.kickoff);
+  return `<section class="game c-${comp.k}${g.venue === "H" ? " home" : ""}${isPast ? " past" : ""}">
+    <div class="gtop">
+      <div class="gleft">
+        <button class="ghead" data-act="toggle" data-id="${esc(g.id)}" aria-expanded="${open}">
+          <span class="crest">${crestHtml(g.opponent)}<span class="ha ${g.venue}">${g.venue}</span></span>
+          <span class="gmain">
+            <span class="opp">${esc(g.opponent)}</span>
+            <span class="when">${esc(fmtKick(g.kickoff))}</span>
+            <span class="tags">${g.competition ? `<span class="tag comp">${esc(comp.label)}</span>` : ""}<span class="tag ${mid ? "mid" : "wkd"}">${mid ? "Midweek" : "Weekend"}</span></span>
+            ${names ? `<span class="goers">${names}</span>` : ""}
+            ${flags}
+            ${tally ? `<span class="tally${free && !isPast ? " warn" : ""}">${tally}</span>` : ""}
+          </span>
+        </button>
+        ${isPast ? "" : goingHtml(g, seats, keys)}
+      </div>
+      ${notesHtml("game", g.id, !open)}
+    </div>
+    ${open ? `<div class="cmts">${noteFormHtml("game", g.id)}</div>` + seatsHtml(g, seats, keys) : ""}
   </section>`;
+}
+
+// One tap puts the signed-in member in the first free seat, in the
+// card's seat order. ua_set_seat's p_expect catches a seat taken since.
+function goingHtml(g, seats, keys){
+  const me = state.me.name.toLowerCase();
+  const mine = keys.find(k => seats[k]?.status === "assigned" && String(seats[k].holder || "").toLowerCase() === me);
+  if(mine) return `<div class="gquick"><span class="going">You're in ${seatName(mine)}</span></div>`;
+  const seat = keys.find(k => (seats[k]?.status || "free") === "free");
+  return seat ? `<div class="gquick"><button class="btn sm primary" data-act="going" data-game="${esc(g.id)}" data-seat="${seat}">I'm going</button></div>` : "";
 }
 
 function seatsHtml(g, seats, keys){
@@ -665,15 +709,17 @@ function showSugg(inp){
   const q = inp.value.trim(), d = state.data || {};
   const order = d.seat_order?.[inp.dataset.seat.startsWith("DC") ? "DC" : "GA"] || d.members || [];
   const rank = n => { const i = order.findIndex(m => m.toLowerCase() === n.toLowerCase()); return i < 0 ? order.length : i; };
-  const list = (q
-    ? uniqNames([...order, ...(d.holders || [])]).map(n => ({ n, s:score(q, n) })).filter(x => x.s >= 0.3 && x.n.toLowerCase() !== q.toLowerCase())
+  const list = q
+    ? uniqNames([...order, ...(d.holders || [])]).map(n => ({ n, s:score(q, n) })).filter(x => x.s >= 0.3)
         .sort((a,b) => b.s - a.s || rank(a.n) - rank(b.n) || a.n.localeCompare(b.n)).map(x => x.n)
-    : order).slice(0, 8);
+    : order;
+  const isNew = !!q && !list.some(n => n.toLowerCase() === q.toLowerCase());
   let box = inp.parentElement.querySelector(".sugg");
-  if(!list.length){ box?.remove(); return; }
-  if(!box){ box = document.createElement("div"); box.className = "sugg"; inp.after(box); }
+  if(!list.length && !isNew){ box?.remove(); return; }
+  if(!box){ box = document.createElement("div"); box.className = "sugg"; box.setAttribute("role", "listbox"); inp.after(box); }
   const ds = `data-game="${esc(inp.dataset.game)}" data-seat="${esc(inp.dataset.seat)}"`;
-  box.innerHTML = list.map(n => `<button type="button" class="btn sm" data-act="pick-holder" ${ds} data-name="${esc(n)}">${esc(n)}</button>`).join("");
+  box.innerHTML = list.map(n => `<button type="button" class="opt" role="option" data-act="pick-holder" ${ds} data-name="${esc(n)}">${esc(n)}</button>`).join("")
+    + (isNew ? `<button type="button" class="opt add" role="option" data-act="pick-holder" ${ds} data-name="${esc(q)}">+ Not listed: add “${esc(q)}”</button>` : "");
 }
 
 // iOS keeps the page full height under the keyboard, so a name box's
@@ -681,9 +727,10 @@ function showSugg(inp){
 function keepInView(inp){
   const vv = window.visualViewport, hold = inp?.parentElement;
   if(!vv || !hold || document.activeElement !== inp) return;
-  const r = hold.getBoundingClientRect();
+  const r = hold.getBoundingClientRect(), box = hold.querySelector(".sugg");
+  const bottom = box ? Math.max(r.bottom, box.getBoundingClientRect().bottom) : r.bottom;
   const top = Math.max($(".top").getBoundingClientRect().bottom, vv.offsetTop) + 8;
-  const dy = Math.min(r.bottom - (vv.offsetTop + vv.height - 8), r.top - top);
+  const dy = Math.min(bottom - (vv.offsetTop + vv.height - 8), r.top - top);
   if(dy > 0) window.scrollBy(0, dy);
 }
 
@@ -824,14 +871,16 @@ function uniqNames(list){
   return [...m.values()].sort((a,b) => a.localeCompare(b));
 }
 
+const isProv = id => (state.data?.provisional || []).includes(id);
+
 function newDraft(e){
   if(e){
     const p = londonParts(new Date(e.starts).getTime());
     return { id:e.id, expect:e.at, title:e.title, date:p.date, time:p.time, minutes:String(e.minutes),
-             people:[...(e.people || [])], notes:e.notes || "" };
+             people:[...(e.people || [])], notes:e.notes || "", provisional:isProv(e.id) };
   }
   return { id:null, expect:null, title:"", date:londonParts(Date.now()).date, time:"19:00", minutes:"120",
-           people:[state.me.name], notes:"" };
+           people:[state.me.name], notes:"", provisional:false };
 }
 
 function diaryHtml(){
@@ -858,21 +907,28 @@ function eventHtml(e, isPast){
   const sameDay = londonParts(new Date(e.starts).getTime()).date === londonParts(new Date(end).getTime()).date;
   const people = e.people || [];
   const [day, mon] = fmtShort(e.starts).split(" ");
-  return `<section class="game ev${isPast ? " past" : ""}">
-    <span class="dtile">${esc(fmtDow(e.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
-    <div class="evbody">
-      <span class="opp">${esc(e.title)}</span>
-      <span class="sub">${esc(fmtKick(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
-      ${people.length ? `<span class="names">${people.map(esc).join(", ")}</span>` : ""}
-      ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
-      ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
-      <div class="gtools">
-        ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
-        <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
-        <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
+  const prov = isProv(e.id);
+  return `<section class="game ev${prov ? " prov" : ""}${isPast ? " past" : ""}">
+    <div class="gtop">
+      <div class="evmain">
+        <span class="dtile">${esc(fmtDow(e.starts))}<b>${esc(day)}</b>${esc(mon)}</span>
+        <div class="evbody">
+          <span class="opp">${esc(e.title)}</span>
+          <span class="sub">${esc(fmtKick(e.starts))} – ${esc(sameDay ? fmtTime(end) : fmtKick(end))} · ${esc(dur(e.minutes))}</span>
+          ${prov ? `<span class="tags"><span class="tag prov">Provisional</span></span>` : ""}
+          ${people.length ? `<span class="names">${people.map(esc).join(", ")}</span>` : ""}
+          ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
+          ${e.by ? `<span class="flag">Updated by ${esc(e.by)}, ${esc(fmtShort(e.at))}</span>` : ""}
+          <div class="gtools">
+            ${isPast ? "" : `<a class="btn sm primary" href="${esc(icsUrl(e.token))}" target="_blank" rel="noopener">Add to calendar</a>
+            <button class="btn sm" data-act="dia-share" data-id="${esc(e.id)}">Share link</button>`}
+            <button class="btn sm ghost" data-act="dia-edit" data-id="${esc(e.id)}">Edit</button>
+          </div>
+        </div>
       </div>
-      ${commentsHtml("event", e.id)}
+      ${notesHtml("event", e.id, false)}
     </div>
+    <div class="cmts">${noteFormHtml("event", e.id)}</div>
   </section>`;
 }
 
@@ -889,6 +945,8 @@ function diaryFormHtml(){
       <label>Starts <input type="time" name="time" value="${esc(f.time)}" step="300" required></label>
     </div>
     <label>Total time <select name="minutes">${mins.map(m => `<option value="${m}"${+f.minutes === m ? " selected" : ""}>${dur(m)}</option>`).join("")}</select></label>
+    <div class="pick"><button type="button" class="${f.provisional ? "on" : ""}" aria-pressed="${!!f.provisional}" data-act="dia-prov">Provisional</button></div>
+    <span class="flag">Provisional holds the time in everyone's calendar, marked as not confirmed yet.</span>
     <div class="flabel">Who's coming. Only they, and whoever adds it, can see it.</div>
     <div class="pick">${names.map(n => {
       const on = chosen.has(n.toLowerCase());
@@ -926,21 +984,48 @@ function shareEvent(e){
     .then(() => toast("Link copied."), () => toast("Couldn't copy on this device."));
 }
 
-/* ---------- 4e. Comments ---------- */
-// kind is "game" or "event"; a half-typed comment stays in state.cm.
-function commentsHtml(kind, id){
-  const key = kind + "|" + id;
-  const list = (state.data.comments || []).filter(c => c[kind] === id);
-  return `<div class="cmts">
-    ${list.map(c => `<div class="cmt">
-      <span class="ctext"><span class="cby">${esc(c.by || "Someone")}, ${esc(ago(c.at))}</span>${esc(c.body)}</span>
-      ${c.mine ? `<button class="btn sm ghost" data-act="cm-del" data-id="${esc(c.id)}">Delete</button>` : ""}
-    </div>`).join("")}
-    <form class="cform" data-form="comment" data-kind="${kind}" data-id="${esc(id)}">
-      <input class="cbody" name="body" data-key="${esc(key)}" value="${esc(state.cm[key] || "")}" maxlength="500" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="${kind === "game" ? "Add a comment, e.g. can't go" : "Add a comment"}">
-      <button class="btn sm">Post</button>
-    </form>
+/* ---------- 4e. Comments, questions and alerts ---------- */
+// kind is "game" or "event"; each note's own kind is comment, question
+// or alert. Alerts first, then the rest oldest first. A half-typed note
+// stays in state.cm, its chosen kind in state.cmk.
+const NOTE_KINDS = { comment:"Comment", question:"Question", alert:"Alert" };
+const noteKind = c => NOTE_KINDS[c.kind] ? c.kind : "comment";
+function notesFor(kind, id){
+  return (state.data.comments || []).filter(c => c[kind] === id)
+    .sort((a,b) => (noteKind(b) === "alert") - (noteKind(a) === "alert") || new Date(a.at) - new Date(b.at));
+}
+
+// peek: the collapsed game card, three at most; a tap opens the card.
+function notesHtml(kind, id, peek){
+  const list = notesFor(kind, id), shown = peek ? list.slice(0, 3) : list;
+  const rows = shown.map(c => {
+    const k = noteKind(c);
+    return `<div class="note k-${k}">
+      ${k === "comment" ? "" : `<span class="nk">${NOTE_KINDS[k]}</span>`}
+      <span class="nbody">${esc(c.body)}</span>
+      <span class="nby">${esc(c.by || "Someone")}, ${esc(ago(c.at))}</span>
+      ${!peek && c.mine ? `<button class="btn sm ghost" data-act="cm-del" data-id="${esc(c.id)}">Delete</button>` : ""}
+    </div>`;
+  }).join("");
+  const more = list.length - shown.length;
+  return `<div class="gnotes${peek ? " peek" : ""}"${peek ? ` data-act="toggle" data-id="${esc(id)}"` : ""}>
+    ${rows || `<span class="nnone">Nothing posted yet</span>`}
+    ${more ? `<span class="more">+${more} more</span>` : ""}
   </div>`;
+}
+
+function noteFormHtml(kind, id){
+  const key = kind + "|" + id, k = state.cmk[key] || "comment";
+  const hint = { comment:kind === "game" ? "Add a comment, e.g. can't go" : "Add a comment",
+                 question:"Ask everyone a question", alert:"Something everyone must see" }[k];
+  return `<form class="cform" data-form="comment" data-kind="${kind}" data-id="${esc(id)}">
+    <span class="seg">${Object.entries(NOTE_KINDS).map(([v, l]) =>
+      `<button type="button" class="${k === v ? "on" : ""}" aria-pressed="${k === v}" data-act="cm-kind" data-k="${v}">${l}</button>`).join("")}</span>
+    <div class="crow">
+      <input class="cbody" name="body" data-key="${esc(key)}" value="${esc(state.cm[key] || "")}" maxlength="500" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="${esc(hint)}">
+      <button class="btn sm">Post</button>
+    </div>
+  </form>`;
 }
 
 /* ---------- 5. Events ---------- */
@@ -968,6 +1053,15 @@ document.addEventListener("click", e => {
     case "seat-void":    seatWrite(b.dataset.game, b.dataset.seat, "void", b); break;
     case "seat-restore": seatWrite(b.dataset.game, b.dataset.seat, "restore", b); break;
     case "seat-clear":   seatWrite(b.dataset.game, b.dataset.seat, "free", b); break;
+    case "going": {
+      const gid = b.dataset.game, seat = b.dataset.seat;
+      const t = (state.data.tickets || []).find(x => x.game_id === gid && x.seat === seat);
+      write(gid + "|" + seat, async () => {
+        const r = await rpc("ua_set_seat", { p_game:gid, p_seat:seat, p_status:"assigned", p_holder:state.me.name, p_expect:t ? t.at : null });
+        if(r && r.ok === false) toast("Someone took that seat just now. Here's the latest.");
+      }, b);
+      break;
+    }
     case "seat-remove":
       write(b.dataset.game + "|" + b.dataset.seat, () => rpc("ua_remove_seat", { p_game:b.dataset.game, p_seat:b.dataset.seat }), b);
       break;
@@ -1011,6 +1105,9 @@ document.addEventListener("click", e => {
       redrawForm();
       break;
     }
+    case "dia-prov":
+      if(state.draft){ state.draft.provisional = !state.draft.provisional; redrawForm(); }
+      break;
     case "feed-share": shareFeed(b.dataset.name, b.dataset.token); break;
     case "dia-share": shareEvent(findEvent(id)); break;
     case "dia-del": {
@@ -1019,8 +1116,15 @@ document.addEventListener("click", e => {
         write("dia|" + id, async () => { await rpc("ua_diary_delete", { p_id:id }); state.draft = null; }, b);
       break;
     }
+    case "cm-kind": {
+      const f = b.closest("form");
+      if(!f) break;
+      state.cmk[f.dataset.kind + "|" + f.dataset.id] = b.dataset.k;
+      f.outerHTML = noteFormHtml(f.dataset.kind, f.dataset.id);
+      break;
+    }
     case "cm-del":
-      if(confirm("Delete your comment?")) write("cm-del|" + id, () => rpc("ua_comment_delete", { p_id:id }), b);
+      if(confirm("Delete what you posted?")) write("cm-del|" + id, () => rpc("ua_comment_delete", { p_id:id }), b);
       break;
 
     case "filter": state.filter = b.dataset.f; render(); break;
@@ -1090,7 +1194,8 @@ document.addEventListener("submit", e => {
       const ev = d.id ? findEvent(d.id) : null;
       write("dia|" + (d.id || "new"), async () => {
         const r = await rpc("ua_diary_save", { p_id:d.id, p_title:d.title, p_starts:starts, p_minutes:+d.minutes,
-          p_people:d.people, p_notes:d.notes || null, p_expect:d.retake ? (ev ? ev.at : null) : d.expect });
+          p_people:d.people, p_notes:d.notes || null, p_expect:d.retake ? (ev ? ev.at : null) : d.expect,
+          p_provisional:!!d.provisional });
         if(r && r.ok === false){
           d.retake = true;
           toast("Someone else changed this event just now. Your version is still here: save again to keep it.");
@@ -1103,9 +1208,10 @@ document.addEventListener("submit", e => {
     case "comment": {
       const kind = f.dataset.kind, id = f.dataset.id, key = kind + "|" + id, body = val("body");
       if(!body) break;
+      const note = state.cmk[key] || "comment";
       write("cm|" + key, async () => {
-        await rpc("ua_comment_add", { p_game:kind === "game" ? id : null, p_event:kind === "event" ? id : null, p_body:body });
-        delete state.cm[key];
+        await rpc("ua_comment_add", { p_game:kind === "game" ? id : null, p_event:kind === "event" ? id : null, p_body:body, p_kind:note });
+        delete state.cm[key]; delete state.cmk[key];
       }, btn);
       break;
     }
